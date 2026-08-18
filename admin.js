@@ -1,0 +1,360 @@
+const { createClient, escapeHtml, formatDate } = window.orderSystem;
+
+const authPanel = document.getElementById("authPanel");
+const accountStatus = document.getElementById("accountStatus");
+const adminDashboard = document.getElementById("adminDashboard");
+const pageMessage = document.getElementById("pageMessage");
+const productList = document.getElementById("adminProductList");
+const summaryList = document.getElementById("summaryList");
+const history = document.getElementById("orderHistory");
+const applicationList = document.getElementById("applicationList");
+
+let db;
+let currentUser = null;
+let currentProfile = null;
+let products = [];
+let orders = [];
+
+function setMessage(element, text, type = "error") {
+  element.textContent = text;
+  element.className = `form-message ${type}`;
+}
+
+function showPageError(text) {
+  pageMessage.textContent = text;
+  pageMessage.classList.remove("hidden");
+}
+
+function friendlyAuthError(error) {
+  const message = error?.message || "操作失敗，請稍後再試。";
+  if (/invalid login credentials/i.test(message)) return "電子信箱或密碼不正確。";
+  if (/email not confirmed/i.test(message)) return "請先到信箱完成驗證，再回來登入。";
+  if (/already registered|already been registered/i.test(message)) return "這個電子信箱已註冊，請直接登入。";
+  if (/password/i.test(message) && /least|short|characters/i.test(message)) return "密碼至少需要 8 個字元。";
+  return message;
+}
+
+function setSignedOutView() {
+  currentUser = null;
+  currentProfile = null;
+  authPanel.classList.remove("hidden");
+  accountStatus.classList.add("hidden");
+  adminDashboard.classList.add("hidden");
+}
+
+function setPendingView(profile) {
+  authPanel.classList.add("hidden");
+  adminDashboard.classList.add("hidden");
+  accountStatus.classList.remove("hidden");
+  const label = profile.status === "rejected" ? "未通過" : "待審核";
+  const help = profile.status === "rejected"
+    ? "這份管理者申請未通過。如需重新申請，請聯絡現有管理者。"
+    : "申請已送出，請等待現有管理者核准後再登入。";
+  document.getElementById("statusText").textContent =
+    `${profile.display_name || currentUser.email}（${currentUser.email}）：${label}。${help}`;
+}
+
+async function loadProfile() {
+  const { data, error } = await db
+    .from("admin_profiles")
+    .select("user_id,email,display_name,reason,status,created_at")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("找不到這個帳號的管理者申請資料，請聯絡系統管理者。");
+  currentProfile = data;
+  return data;
+}
+
+async function handleSession(session) {
+  if (!session?.user) {
+    setSignedOutView();
+    return;
+  }
+
+  currentUser = session.user;
+  try {
+    const profile = await loadProfile();
+    if (profile.status !== "approved") {
+      setPendingView(profile);
+      return;
+    }
+
+    authPanel.classList.add("hidden");
+    accountStatus.classList.add("hidden");
+    adminDashboard.classList.remove("hidden");
+    document.getElementById("welcomeText").textContent = `${profile.display_name || currentUser.email}，您好`;
+    await loadDashboard();
+  } catch (error) {
+    setSignedOutView();
+    showPageError(error.message);
+  }
+}
+
+document.getElementById("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const output = document.getElementById("loginMessage");
+  button.disabled = true;
+  button.textContent = "登入中…";
+  output.classList.add("hidden");
+
+  const { error } = await db.auth.signInWithPassword({
+    email: document.getElementById("loginEmail").value.trim(),
+    password: document.getElementById("loginPassword").value
+  });
+
+  button.disabled = false;
+  button.textContent = "登入";
+  if (error) setMessage(output, friendlyAuthError(error));
+});
+
+document.getElementById("applyForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const output = document.getElementById("applyMessage");
+  const displayName = document.getElementById("applyName").value.trim();
+  const reason = document.getElementById("applyReason").value.trim();
+  button.disabled = true;
+  button.textContent = "申請送出中…";
+  output.classList.add("hidden");
+
+  const { data, error } = await db.auth.signUp({
+    email: document.getElementById("applyEmail").value.trim(),
+    password: document.getElementById("applyPassword").value,
+    options: {
+      emailRedirectTo: window.location.href.split(/[?#]/)[0],
+      data: { display_name: displayName, admin_reason: reason }
+    }
+  });
+
+  button.disabled = false;
+  button.textContent = "送出管理者申請";
+  if (error) {
+    setMessage(output, friendlyAuthError(error));
+    return;
+  }
+
+  event.currentTarget.reset();
+  if (data.session) {
+    setMessage(output, "申請已送出，目前狀態為待審核。", "success");
+  } else {
+    setMessage(output, "申請已送出。請到信箱完成驗證，再等待管理者核准。", "success");
+  }
+});
+
+document.querySelectorAll("[data-logout]").forEach(button => {
+  button.addEventListener("click", async () => { await db.auth.signOut(); });
+});
+
+async function loadProducts() {
+  productList.innerHTML = '<div class="empty">載入中…</div>';
+  const { data, error } = await db
+    .from("products")
+    .select("id,name,active,sort_order")
+    .order("sort_order", { ascending: true })
+    .order("name", { ascending: true });
+  if (error) throw error;
+  products = data || [];
+  renderProducts();
+}
+
+function renderProducts() {
+  productList.innerHTML = products.length ? "" : '<div class="empty">目前沒有品項。</div>';
+  products.forEach(product => {
+    const row = document.createElement("div");
+    row.className = `admin-product-row${product.active ? "" : " inactive"}`;
+    row.innerHTML = `
+      <div><strong>${escapeHtml(product.name)}</strong>${product.active ? "" : '<span class="status-chip rejected">已停用</span>'}</div>
+      <div class="admin-product-actions">
+        <button class="small-btn" data-action="rename" data-id="${product.id}" type="button">改名</button>
+        <button class="small-btn" data-action="toggle" data-id="${product.id}" type="button">${product.active ? "停用" : "啟用"}</button>
+        <button class="danger-outline" data-action="delete" data-id="${product.id}" type="button">刪除</button>
+      </div>`;
+    productList.appendChild(row);
+  });
+
+  productList.querySelectorAll("button[data-action]").forEach(button => {
+    button.addEventListener("click", () => handleProductAction(button));
+  });
+}
+
+async function handleProductAction(button) {
+  const product = products.find(item => item.id === button.dataset.id);
+  if (!product) return;
+
+  if (button.dataset.action === "delete") {
+    if (!confirm(`確定刪除「${product.name}」？歷史訂單仍會保留原品項名稱。`)) return;
+    const { error } = await db.from("products").delete().eq("id", product.id);
+    if (error) return showPageError(error.message);
+  } else if (button.dataset.action === "rename") {
+    const newName = prompt("輸入新的品項名稱", product.name)?.trim();
+    if (!newName || newName === product.name) return;
+    const { error } = await db.from("products").update({ name: newName }).eq("id", product.id);
+    if (error) return showPageError(error.message);
+  } else {
+    const { error } = await db.from("products").update({ active: !product.active }).eq("id", product.id);
+    if (error) return showPageError(error.message);
+  }
+  await loadProducts();
+}
+
+document.getElementById("addProductForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = document.getElementById("newProductName");
+  const name = input.value.trim();
+  if (!name) return;
+
+  const nextSortOrder = products.reduce((max, item) => Math.max(max, item.sort_order || 0), 0) + 1;
+  const { error } = await db.from("products").insert({ name, sort_order: nextSortOrder });
+  if (error) return showPageError(error.code === "23505" ? "這個品項已存在。" : error.message);
+  input.value = "";
+  await loadProducts();
+});
+
+async function loadOrders() {
+  history.innerHTML = '<div class="empty">載入中…</div>';
+  const { data, error } = await db
+    .from("orders")
+    .select("id,customer_name,customer_phone,customer_address,total,created_at,order_items(product_name,quantity)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  orders = data || [];
+  renderStatsAndOrders();
+}
+
+function renderStatsAndOrders() {
+  const totalItems = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+  document.getElementById("orderCount").textContent = orders.length;
+  document.getElementById("itemCount").textContent = totalItems;
+
+  const totals = {};
+  orders.forEach(order => (order.order_items || []).forEach(item => {
+    totals[item.product_name] = (totals[item.product_name] || 0) + Number(item.quantity || 0);
+  }));
+
+  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  summaryList.innerHTML = entries.length ? "" : '<div class="empty">尚無訂單統計。</div>';
+  entries.forEach(([name, quantity]) => {
+    const row = document.createElement("div");
+    row.className = "summary-row";
+    row.innerHTML = `<span>${escapeHtml(name)}</span><strong>${quantity}</strong>`;
+    summaryList.appendChild(row);
+  });
+
+  history.innerHTML = orders.length ? "" : '<div class="empty">目前沒有訂單紀錄。</div>';
+  orders.forEach(order => {
+    const card = document.createElement("div");
+    card.className = "order-card";
+    const itemText = (order.order_items || [])
+      .map(item => `<li>${escapeHtml(item.product_name)} × ${item.quantity}</li>`)
+      .join("");
+    card.innerHTML = `
+      <div class="order-card-head">
+        <h3>${escapeHtml(order.customer_name)}｜共 ${order.total} 份</h3>
+        <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
+      </div>
+      <div class="order-meta">
+        電話：${escapeHtml(order.customer_phone)}<br>
+        地址：${escapeHtml(order.customer_address)}<br>
+        建立：${formatDate(order.created_at)}
+      </div>
+      <ul class="order-items">${itemText}</ul>`;
+    history.appendChild(card);
+  });
+
+  history.querySelectorAll("button[data-order-id]").forEach(button => {
+    button.addEventListener("click", async () => {
+      if (!confirm("確定刪除這筆訂單？")) return;
+      const { error } = await db.from("orders").delete().eq("id", button.dataset.orderId);
+      if (error) return showPageError(error.message);
+      await loadOrders();
+    });
+  });
+}
+
+document.getElementById("clearOrders").addEventListener("click", async () => {
+  if (!confirm("確定清除全部訂單？這個動作無法復原。")) return;
+  const { error } = await db.rpc("clear_all_orders");
+  if (error) return showPageError(error.message);
+  await loadOrders();
+});
+
+async function loadApplications() {
+  applicationList.innerHTML = '<div class="empty">載入中…</div>';
+  const { data, error } = await db
+    .from("admin_profiles")
+    .select("user_id,email,display_name,reason,status,created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+
+  applicationList.innerHTML = data.length ? "" : '<div class="empty">目前沒有管理者申請。</div>';
+  data.forEach(application => {
+    const row = document.createElement("div");
+    row.className = "application-card";
+    const isSelf = application.user_id === currentUser.id;
+    const actions = isSelf ? "" : `
+      <div class="application-actions">
+        <button class="approve-btn" data-status="approved" data-user-id="${application.user_id}" type="button">核准</button>
+        <button class="danger-outline" data-status="rejected" data-user-id="${application.user_id}" type="button">拒絕</button>
+      </div>`;
+    row.innerHTML = `
+      <div class="application-head">
+        <div>
+          <strong>${escapeHtml(application.display_name || "未填姓名")}</strong>
+          <div class="helper-text">${escapeHtml(application.email)}</div>
+        </div>
+        <span class="status-chip ${application.status}">${statusLabel(application.status)}</span>
+      </div>
+      <p>${escapeHtml(application.reason || "未填申請原因")}</p>
+      <div class="application-footer"><small>${formatDate(application.created_at)}</small>${actions}</div>`;
+    applicationList.appendChild(row);
+  });
+
+  applicationList.querySelectorAll("button[data-user-id]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const nextStatus = button.dataset.status;
+      if (!confirm(`確定要${nextStatus === "approved" ? "核准" : "拒絕"}這份申請？`)) return;
+      const { error } = await db.rpc("review_admin_application", {
+        p_user_id: button.dataset.userId,
+        p_status: nextStatus
+      });
+      if (error) return showPageError(error.message);
+      await loadApplications();
+    });
+  });
+}
+
+function statusLabel(status) {
+  return ({ approved: "已核准", pending: "待審核", rejected: "未通過" })[status] || status;
+}
+
+async function loadDashboard() {
+  pageMessage.classList.add("hidden");
+  try {
+    await Promise.all([loadProducts(), loadOrders(), loadApplications()]);
+  } catch (error) {
+    showPageError(`後台資料載入失敗：${error.message}`);
+  }
+}
+
+document.getElementById("refreshOrders").addEventListener("click", () => loadOrders().catch(error => showPageError(error.message)));
+document.getElementById("refreshApplications").addEventListener("click", () => loadApplications().catch(error => showPageError(error.message)));
+
+async function initialize() {
+  try {
+    db = createClient();
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    await handleSession(data.session);
+    db.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => handleSession(session), 0);
+    });
+  } catch (error) {
+    authPanel.querySelectorAll("input,textarea,button").forEach(element => { element.disabled = true; });
+    showPageError(error.message || "後台載入失敗。");
+  }
+}
+
+initialize();

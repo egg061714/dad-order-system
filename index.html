@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>客戶訂單登記</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>客戶訂單登記</h1>
+      <p>填寫客戶資料與各品項數量</p>
+    </div>
+    <a class="admin-link" href="admin.html">後台管理</a>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>訂購人資料</h2>
+      <div class="form-grid">
+        <label>訂購人名稱
+          <input id="customerName" type="text" placeholder="例如：王先生" autocomplete="name" />
+        </label>
+        <label>訂購人電話
+          <input id="customerPhone" type="tel" placeholder="例如：0912345678" autocomplete="tel" />
+        </label>
+        <label class="full">訂購人地址
+          <input id="customerAddress" type="text" placeholder="請輸入完整地址" autocomplete="street-address" />
+        </label>
+        <label>總共訂購數量
+          <input id="orderTotal" type="number" min="1" step="1" placeholder="例如：20" />
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title-row">
+        <h2>品項數量</h2>
+        <div id="counterBadge" class="counter-badge neutral">已選 0 / 總數 0</div>
+      </div>
+      <div id="productList" class="product-list"></div>
+      <div id="validationMessage" class="validation-message">請先輸入總訂購數量。</div>
+    </section>
+
+    <button id="submitOrder" class="primary-btn" disabled>送出訂單</button>
+    <div id="successMessage" class="success-message hidden"></div>
+    <div id="systemMessage" class="error-message hidden" role="alert"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="database.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

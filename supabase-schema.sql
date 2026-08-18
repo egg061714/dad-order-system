@@ -1,0 +1,312 @@
+-- 爸爸訂單統計系統：Supabase 資料表、登入與權限規則
+-- 請在新的 Supabase 專案中，到 SQL Editor 一次執行整份檔案。
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.admin_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  display_name text not null default '',
+  reason text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique check (char_length(trim(name)) between 1 and 100),
+  active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.orders (
+  id uuid primary key default gen_random_uuid(),
+  customer_name text not null check (char_length(trim(customer_name)) between 1 and 100),
+  customer_phone text not null check (char_length(trim(customer_phone)) between 1 and 30),
+  customer_address text not null check (char_length(trim(customer_address)) between 1 and 300),
+  total integer not null check (total > 0),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.order_items (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  product_id uuid references public.products(id) on delete set null,
+  product_name text not null,
+  quantity integer not null check (quantity > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists order_items_order_id_idx on public.order_items(order_id);
+create index if not exists orders_created_at_idx on public.orders(created_at desc);
+create index if not exists admin_profiles_status_idx on public.admin_profiles(status);
+
+insert into public.products (name, sort_order)
+values ('高麗菜', 1), ('白菜', 2), ('花椰菜', 3), ('玉米', 4)
+on conflict (name) do nothing;
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists products_set_updated_at on public.products;
+create trigger products_set_updated_at
+before update on public.products
+for each row execute function public.set_updated_at();
+
+drop trigger if exists admin_profiles_set_updated_at on public.admin_profiles;
+create trigger admin_profiles_set_updated_at
+before update on public.admin_profiles
+for each row execute function public.set_updated_at();
+
+create or replace function public.handle_new_admin_applicant()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  insert into public.admin_profiles (user_id, email, display_name, reason)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'display_name', ''),
+    coalesce(new.raw_user_meta_data ->> 'admin_reason', '')
+  )
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute function public.handle_new_admin_applicant();
+
+-- 若執行本檔前已有 Auth 使用者，也補上待審核資料。
+insert into public.admin_profiles (user_id, email, display_name, reason)
+select
+  id,
+  coalesce(email, ''),
+  coalesce(raw_user_meta_data ->> 'display_name', ''),
+  coalesce(raw_user_meta_data ->> 'admin_reason', '')
+from auth.users
+on conflict (user_id) do nothing;
+
+create or replace function public.is_approved_admin(check_user_id uuid default auth.uid())
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.admin_profiles
+    where user_id = check_user_id and status = 'approved'
+  );
+$$;
+
+alter table public.admin_profiles enable row level security;
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+alter table public.order_items enable row level security;
+
+drop policy if exists "Applicants can read own profile" on public.admin_profiles;
+create policy "Applicants can read own profile"
+on public.admin_profiles for select to authenticated
+using ((select auth.uid()) = user_id);
+
+drop policy if exists "Admins can read all profiles" on public.admin_profiles;
+create policy "Admins can read all profiles"
+on public.admin_profiles for select to authenticated
+using ((select public.is_approved_admin()));
+
+drop policy if exists "Public can read active products" on public.products;
+create policy "Public can read active products"
+on public.products for select to anon, authenticated
+using (active = true);
+
+drop policy if exists "Admins can read all products" on public.products;
+create policy "Admins can read all products"
+on public.products for select to authenticated
+using ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can insert products" on public.products;
+create policy "Admins can insert products"
+on public.products for insert to authenticated
+with check ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can update products" on public.products;
+create policy "Admins can update products"
+on public.products for update to authenticated
+using ((select public.is_approved_admin()))
+with check ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can delete products" on public.products;
+create policy "Admins can delete products"
+on public.products for delete to authenticated
+using ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can read orders" on public.orders;
+create policy "Admins can read orders"
+on public.orders for select to authenticated
+using ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can delete orders" on public.orders;
+create policy "Admins can delete orders"
+on public.orders for delete to authenticated
+using ((select public.is_approved_admin()));
+
+drop policy if exists "Admins can read order items" on public.order_items;
+create policy "Admins can read order items"
+on public.order_items for select to authenticated
+using ((select public.is_approved_admin()));
+
+create or replace function public.submit_order(
+  p_customer_name text,
+  p_customer_phone text,
+  p_customer_address text,
+  p_items jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  new_order_id uuid;
+  item jsonb;
+  item_product_id uuid;
+  item_quantity integer;
+  item_product_name text;
+  item_total integer := 0;
+  seen_product_ids uuid[] := '{}';
+begin
+  if char_length(trim(coalesce(p_customer_name, ''))) not between 1 and 100 then
+    raise exception '訂購人名稱格式不正確';
+  end if;
+  if char_length(trim(coalesce(p_customer_phone, ''))) not between 1 and 30 then
+    raise exception '訂購人電話格式不正確';
+  end if;
+  if char_length(trim(coalesce(p_customer_address, ''))) not between 1 and 300 then
+    raise exception '訂購人地址格式不正確';
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 100 then
+    raise exception '訂購品項格式不正確';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_items)
+  loop
+    item_product_id := (item ->> 'product_id')::uuid;
+    item_quantity := (item ->> 'qty')::integer;
+    if item_quantity <= 0 or item_quantity > 100000 then
+      raise exception '品項數量格式不正確';
+    end if;
+    if item_product_id = any(seen_product_ids) then
+      raise exception '訂購品項不可重複';
+    end if;
+    select name into item_product_name
+    from public.products
+    where id = item_product_id and active = true;
+    if item_product_name is null then
+      raise exception '訂購品項不存在或已停用';
+    end if;
+    seen_product_ids := array_append(seen_product_ids, item_product_id);
+    item_total := item_total + item_quantity;
+  end loop;
+
+  if item_total <= 0 or item_total > 100000 then
+    raise exception '訂購總數量格式不正確';
+  end if;
+
+  insert into public.orders (customer_name, customer_phone, customer_address, total)
+  values (trim(p_customer_name), trim(p_customer_phone), trim(p_customer_address), item_total)
+  returning id into new_order_id;
+
+  for item in select value from jsonb_array_elements(p_items)
+  loop
+    item_product_id := (item ->> 'product_id')::uuid;
+    item_quantity := (item ->> 'qty')::integer;
+    select name into item_product_name from public.products where id = item_product_id;
+    insert into public.order_items (order_id, product_id, product_name, quantity)
+    values (new_order_id, item_product_id, item_product_name, item_quantity);
+  end loop;
+
+  return new_order_id;
+end;
+$$;
+
+create or replace function public.review_admin_application(p_user_id uuid, p_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.is_approved_admin(auth.uid()) then
+    raise exception '只有已核准的管理者可以審核申請';
+  end if;
+  if p_status not in ('approved', 'rejected') then
+    raise exception '審核狀態不正確';
+  end if;
+  if p_user_id = auth.uid() and p_status <> 'approved' then
+    raise exception '不可取消自己的管理權限';
+  end if;
+
+  update public.admin_profiles
+  set status = p_status, reviewed_by = auth.uid(), reviewed_at = now()
+  where user_id = p_user_id;
+
+  if not found then
+    raise exception '找不到這份管理者申請';
+  end if;
+end;
+$$;
+
+create or replace function public.clear_all_orders()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.is_approved_admin(auth.uid()) then
+    raise exception '只有已核准的管理者可以清除訂單';
+  end if;
+  delete from public.orders;
+end;
+$$;
+
+revoke all on public.admin_profiles, public.products, public.orders, public.order_items from anon, authenticated;
+grant select on public.products to anon, authenticated;
+grant select, insert, update, delete on public.products to authenticated;
+grant select on public.admin_profiles to authenticated;
+grant select, delete on public.orders to authenticated;
+grant select on public.order_items to authenticated;
+
+revoke all on function public.submit_order(text, text, text, jsonb) from public;
+revoke all on function public.review_admin_application(uuid, text) from public;
+revoke all on function public.clear_all_orders() from public;
+revoke all on function public.is_approved_admin(uuid) from public;
+grant execute on function public.submit_order(text, text, text, jsonb) to anon, authenticated;
+grant execute on function public.review_admin_application(uuid, text) to authenticated;
+grant execute on function public.clear_all_orders() to authenticated;
+grant execute on function public.is_approved_admin(uuid) to anon, authenticated;
+
+-- 首位管理者設定方式：
+-- 1. 先從 admin.html 的「申請成為管理者」建立自己的帳號並完成信箱驗證。
+-- 2. 再將下方信箱改成自己的信箱，取消註解並執行一次。
+-- update public.admin_profiles set status = 'approved', reviewed_at = now()
+-- where email = 'your-admin@example.com';

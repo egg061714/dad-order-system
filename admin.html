@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>訂單後台管理</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>訂單後台管理</h1>
+      <p>管理品項、查看統計與訂單紀錄</p>
+    </div>
+    <a class="admin-link" href="index.html">返回新增訂單</a>
+  </header>
+
+  <main class="container">
+    <div id="pageMessage" class="error-message hidden" role="alert"></div>
+
+    <section id="authPanel" class="auth-grid">
+      <form id="loginForm" class="card auth-card">
+        <h2>管理者登入</h2>
+        <p class="helper-text">只有已核准的管理者可以查看訂單與修改品項。</p>
+        <label>電子信箱
+          <input id="loginEmail" type="email" autocomplete="username" required />
+        </label>
+        <label>密碼
+          <input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required />
+        </label>
+        <button class="primary-btn" type="submit">登入</button>
+        <div id="loginMessage" class="form-message hidden" role="status"></div>
+      </form>
+
+      <form id="applyForm" class="card auth-card">
+        <h2>申請成為管理者</h2>
+        <p class="helper-text">建立帳號後會進入待審核狀態，由現有管理者核准。</p>
+        <label>姓名
+          <input id="applyName" type="text" autocomplete="name" maxlength="80" required />
+        </label>
+        <label>電子信箱
+          <input id="applyEmail" type="email" autocomplete="email" required />
+        </label>
+        <label>設定密碼（至少 8 個字元）
+          <input id="applyPassword" type="password" autocomplete="new-password" minlength="8" required />
+        </label>
+        <label>申請原因
+          <textarea id="applyReason" rows="3" maxlength="500" placeholder="請簡單說明需要管理權限的原因" required></textarea>
+        </label>
+        <button class="secondary-btn" type="submit">送出管理者申請</button>
+        <div id="applyMessage" class="form-message hidden" role="status"></div>
+      </form>
+    </section>
+
+    <section id="accountStatus" class="card hidden">
+      <div class="section-title-row horizontal-mobile">
+        <div>
+          <h2>帳號狀態</h2>
+          <p id="statusText" class="helper-text"></p>
+        </div>
+        <button class="small-btn" data-logout type="button">登出</button>
+      </div>
+    </section>
+
+    <div id="adminDashboard" class="admin-layout hidden">
+      <section class="card dashboard-heading full-card">
+        <div>
+          <h2 id="welcomeText">管理中心</h2>
+          <p class="helper-text">您目前使用已核准的管理者帳號。</p>
+        </div>
+        <button class="small-btn" data-logout type="button">登出</button>
+      </section>
+
+      <section class="card">
+        <h2>品項管理</h2>
+        <form id="addProductForm" class="inline-form">
+          <input id="newProductName" type="text" maxlength="100" placeholder="輸入新菜色／品項名稱" required />
+          <button class="secondary-btn" type="submit">新增品項</button>
+        </form>
+        <div id="adminProductList" class="admin-product-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title-row horizontal-mobile">
+          <h2>統計</h2>
+          <button id="clearOrders" class="danger-outline" type="button">清除全部訂單</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box"><span>訂單數</span><strong id="orderCount">0</strong></div>
+          <div class="stat-box"><span>商品總數</span><strong id="itemCount">0</strong></div>
+        </div>
+        <div id="summaryList" class="summary-list"></div>
+      </section>
+
+      <section class="card full-card">
+        <div class="section-title-row horizontal-mobile">
+          <h2>管理者申請</h2>
+          <button id="refreshApplications" class="small-btn" type="button">重新整理</button>
+        </div>
+        <div id="applicationList" class="application-list"></div>
+      </section>
+
+      <section class="card full-card">
+        <div class="section-title-row horizontal-mobile">
+          <h2>訂單紀錄</h2>
+          <button id="refreshOrders" class="small-btn" type="button">重新整理</button>
+        </div>
+        <div id="orderHistory" class="order-history"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="database.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
