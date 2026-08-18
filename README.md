@@ -2,6 +2,8 @@
 
 可公開部署到 GitHub Pages 的訂單網站，使用 Supabase 共用資料庫與安全登入。
 
+預定公開網址：<https://egg061714.github.io/dad-order-system/>
+
 ## 功能
 
 - 公開訂單頁：填寫客戶資料與品項數量，跨裝置共用資料
