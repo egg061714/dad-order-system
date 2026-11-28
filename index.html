@@ -28,10 +28,21 @@
         <label class="full">訂購人地址
           <input id="customerAddress" type="text" placeholder="請輸入完整地址" autocomplete="street-address" />
         </label>
-        <label>總共訂購數量
+        <label>總共訂購數量（套用套餐後自動填入）
           <input id="orderTotal" type="number" min="1" step="1" placeholder="例如：20" />
         </label>
       </div>
+    </section>
+
+    <section class="card package-card">
+      <h2>快速選擇套餐</h2>
+      <p class="helper-text">按一下自動帶入套餐菜色與數量，套用後仍可用＋／－微調。</p>
+      <div class="package-actions">
+        <button class="package-btn" type="button" data-package-price="6000" disabled>套用 6,000 元套餐</button>
+        <button class="package-btn" type="button" data-package-price="7000" disabled>套用 7,000 元套餐</button>
+        <button id="clearPackage" class="small-btn" type="button">清空重選</button>
+      </div>
+      <div id="packageStatus" class="package-status">正在載入套餐設定…</div>
     </section>
 
     <section class="card">

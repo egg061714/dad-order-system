@@ -8,12 +8,22 @@ const productList = document.getElementById("adminProductList");
 const summaryList = document.getElementById("summaryList");
 const history = document.getElementById("orderHistory");
 const applicationList = document.getElementById("applicationList");
+const packageEditorList = document.getElementById("packageEditorList");
+const packageSaveMessage = document.getElementById("packageSaveMessage");
+const savePackagePresets = document.getElementById("savePackagePresets");
 
 let db;
 let currentUser = null;
 let currentProfile = null;
 let products = [];
+let packagePresets = [];
 let orders = [];
+
+const PACKAGE_PRICES = [6000, 7000];
+
+function formatPrice(price) {
+  return Number(price).toLocaleString("zh-TW");
+}
 
 function setMessage(element, text, type = "error") {
   element.textContent = text;
@@ -158,7 +168,84 @@ async function loadProducts() {
   if (error) throw error;
   products = data || [];
   renderProducts();
+  renderPackageEditor();
 }
+
+async function loadPackagePresets() {
+  const { data, error } = await db
+    .from("package_presets")
+    .select("id,price,name,package_preset_items(product_id,quantity)")
+    .in("price", PACKAGE_PRICES)
+    .order("price", { ascending: true });
+  if (error) throw error;
+  packagePresets = data || [];
+  renderPackageEditor();
+}
+
+function packageQuantity(price, productId) {
+  const preset = packagePresets.find(item => Number(item.price) === price);
+  const item = preset?.package_preset_items?.find(entry => entry.product_id === productId);
+  return Number(item?.quantity) || 0;
+}
+
+function renderPackageEditor() {
+  if (!packageEditorList) return;
+  if (!products.length) {
+    packageEditorList.innerHTML = '<div class="empty">請先在品項管理新增菜色。</div>';
+    return;
+  }
+
+  packageEditorList.innerHTML = "";
+  products.forEach(product => {
+    const row = document.createElement("div");
+    row.className = `package-editor-row${product.active ? "" : " inactive"}`;
+    row.innerHTML = `
+      <div class="package-editor-name">
+        <strong>${escapeHtml(product.name)}</strong>
+        ${product.active ? "" : '<span class="status-chip rejected">已停用</span>'}
+      </div>
+      <label><span class="mobile-only">6,000 數量</span>
+        <input class="package-qty-input" data-package-price="6000" data-product-id="${product.id}" type="number" min="0" step="1" value="${packageQuantity(6000, product.id)}" aria-label="${escapeHtml(product.name)} 6,000 元套餐數量" ${product.active ? "" : "disabled"} />
+      </label>
+      <label><span class="mobile-only">7,000 數量</span>
+        <input class="package-qty-input" data-package-price="7000" data-product-id="${product.id}" type="number" min="0" step="1" value="${packageQuantity(7000, product.id)}" aria-label="${escapeHtml(product.name)} 7,000 元套餐數量" ${product.active ? "" : "disabled"} />
+      </label>`;
+    packageEditorList.appendChild(row);
+  });
+
+  packageEditorList.querySelectorAll(".package-qty-input").forEach(input => {
+    input.addEventListener("input", () => {
+      input.value = Math.max(0, Math.floor(Number(input.value) || 0));
+      packageSaveMessage.classList.add("hidden");
+    });
+  });
+}
+
+savePackagePresets.addEventListener("click", async () => {
+  savePackagePresets.disabled = true;
+  savePackagePresets.textContent = "儲存中…";
+  packageEditorList.inert = true;
+  packageSaveMessage.classList.add("hidden");
+
+  try {
+    const parameters = {};
+    PACKAGE_PRICES.forEach(price => {
+      parameters[`p_items_${price}`] = [...packageEditorList.querySelectorAll(`.package-qty-input[data-package-price="${price}"]:enabled`)]
+        .map(input => ({ product_id: input.dataset.productId, quantity: Number(input.value) || 0 }))
+        .filter(item => item.quantity > 0);
+    });
+    const { error } = await db.rpc("save_package_presets", parameters);
+    if (error) throw error;
+    await loadPackagePresets();
+    setMessage(packageSaveMessage, "6,000 與 7,000 元套餐已儲存。", "success");
+  } catch (error) {
+    setMessage(packageSaveMessage, `套餐儲存失敗：${error.message}`);
+  } finally {
+    packageEditorList.inert = false;
+    savePackagePresets.disabled = false;
+    savePackagePresets.textContent = "儲存套餐";
+  }
+});
 
 function renderProducts() {
   productList.innerHTML = products.length ? "" : '<div class="empty">目前沒有品項。</div>';
@@ -217,7 +304,7 @@ async function loadOrders() {
   history.innerHTML = '<div class="empty">載入中…</div>';
   const { data, error } = await db
     .from("orders")
-    .select("id,customer_name,customer_phone,customer_address,total,created_at,order_items(product_name,quantity)")
+    .select("id,customer_name,customer_phone,customer_address,total,package_price,package_customized,created_at,order_items(product_name,quantity)")
     .order("created_at", { ascending: false });
   if (error) throw error;
   orders = data || [];
@@ -250,9 +337,12 @@ function renderStatsAndOrders() {
     const itemText = (order.order_items || [])
       .map(item => `<li>${escapeHtml(item.product_name)} × ${item.quantity}</li>`)
       .join("");
+    const packageLabel = order.package_price
+      ? `${formatPrice(order.package_price)} 元套餐${order.package_customized ? "（已微調）" : ""}`
+      : "手動選擇";
     card.innerHTML = `
       <div class="order-card-head">
-        <h3>${escapeHtml(order.customer_name)}｜共 ${order.total} 份</h3>
+        <h3>${escapeHtml(order.customer_name)}｜${packageLabel}｜共 ${order.total} 份</h3>
         <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
       </div>
       <div class="order-meta">
@@ -332,8 +422,12 @@ function statusLabel(status) {
 
 async function loadDashboard() {
   pageMessage.classList.add("hidden");
+  savePackagePresets.disabled = true;
   try {
-    await Promise.all([loadProducts(), loadOrders(), loadApplications()]);
+    const loadPackageEditor = Promise.all([loadProducts(), loadPackagePresets()]).then(() => {
+      savePackagePresets.disabled = false;
+    });
+    await Promise.all([loadPackageEditor, loadOrders(), loadApplications()]);
   } catch (error) {
     showPageError(`後台資料載入失敗：${error.message}`);
   }

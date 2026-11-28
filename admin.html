@@ -73,11 +73,27 @@
 
       <section class="card">
         <h2>品項管理</h2>
+        <p class="helper-text">每一道菜只需要建立一次；相同菜色可同時用在兩種套餐。</p>
         <form id="addProductForm" class="inline-form">
           <input id="newProductName" type="text" maxlength="100" placeholder="輸入新菜色／品項名稱" required />
           <button class="secondary-btn" type="submit">新增品項</button>
         </form>
         <div id="adminProductList" class="admin-product-list"></div>
+      </section>
+
+      <section class="card full-card">
+        <div class="section-title-row horizontal-mobile">
+          <div>
+            <h2>套餐內容設定</h2>
+            <p class="helper-text">菜名只顯示一次，分別填入 6,000 與 7,000 元套餐的數量；填 0 代表該套餐不包含。</p>
+          </div>
+          <button id="savePackagePresets" class="secondary-btn compact-btn" type="button" disabled>儲存套餐</button>
+        </div>
+        <div class="package-editor-head" aria-hidden="true">
+          <span>菜色</span><span>6,000 數量</span><span>7,000 數量</span>
+        </div>
+        <div id="packageEditorList" class="package-editor-list"></div>
+        <div id="packageSaveMessage" class="form-message hidden" role="status"></div>
       </section>
 
       <section class="card">

@@ -1,5 +1,6 @@
 const { createClient, escapeHtml } = window.orderSystem;
 
+const PACKAGE_PRICES = [6000, 7000];
 const productList = document.getElementById("productList");
 const totalInput = document.getElementById("orderTotal");
 const badge = document.getElementById("counterBadge");
@@ -7,10 +8,19 @@ const message = document.getElementById("validationMessage");
 const submitBtn = document.getElementById("submitOrder");
 const successMessage = document.getElementById("successMessage");
 const systemMessage = document.getElementById("systemMessage");
+const packageStatus = document.getElementById("packageStatus");
+const packageButtons = [...document.querySelectorAll("[data-package-price]")];
 
 let db;
 let products = [];
+let packagePresets = [];
+let selectedPackagePrice = null;
+let packageCustomized = false;
 let isSubmitting = false;
+
+function formatPrice(price) {
+  return Number(price).toLocaleString("zh-TW");
+}
 
 function showSystemError(text) {
   systemMessage.textContent = text;
@@ -43,22 +53,85 @@ function renderProducts() {
     button.addEventListener("click", () => {
       const input = button.closest(".product-row").querySelector(".qty-input");
       let value = Number(input.value) || 0;
-      value = button.dataset.action === "plus" ? value + 1 : Math.max(0, value - 1);
-      input.value = value;
-      updateValidation();
+      input.value = button.dataset.action === "plus" ? value + 1 : Math.max(0, value - 1);
+      handleManualQuantityChange();
     });
   });
 
   productList.querySelectorAll(".qty-input").forEach(input => {
     input.addEventListener("input", () => {
-      const value = Math.max(0, Math.floor(Number(input.value) || 0));
-      input.value = value;
-      updateValidation();
+      input.value = Math.max(0, Math.floor(Number(input.value) || 0));
+      handleManualQuantityChange();
     });
   });
 
   updateValidation();
 }
+
+function renderPackageButtons() {
+  packageButtons.forEach(button => {
+    const price = Number(button.dataset.packagePrice);
+    const preset = packagePresets.find(item => Number(item.price) === price);
+    const hasItems = Boolean(preset?.package_preset_items?.length);
+    button.disabled = !hasItems;
+    button.classList.toggle("selected", selectedPackagePrice === price);
+  });
+
+  if (selectedPackagePrice) {
+    packageStatus.textContent = `${formatPrice(selectedPackagePrice)} 元套餐${packageCustomized ? "（已微調）" : "已套用"}`;
+    packageStatus.className = `package-status selected${packageCustomized ? " customized" : ""}`;
+    return;
+  }
+
+  const available = packagePresets.filter(item => item.package_preset_items?.length).length;
+  packageStatus.textContent = available
+    ? "請選擇套餐，或直接在下方手動輸入數量。"
+    : "套餐內容尚未設定，請管理者先到後台設定。";
+  packageStatus.className = "package-status";
+}
+
+function applyPackage(price) {
+  const preset = packagePresets.find(item => Number(item.price) === price);
+  if (!preset?.package_preset_items?.length) return;
+
+  const quantities = new Map(
+    preset.package_preset_items.map(item => [item.product_id, Number(item.quantity) || 0])
+  );
+  document.querySelectorAll(".qty-input").forEach(input => {
+    input.value = quantities.get(input.dataset.id) || 0;
+  });
+
+  selectedPackagePrice = price;
+  packageCustomized = false;
+  totalInput.value = selectedTotal();
+  successMessage.classList.add("hidden");
+  renderPackageButtons();
+  updateValidation();
+}
+
+function clearPackageSelection(options = {}) {
+  selectedPackagePrice = null;
+  packageCustomized = false;
+  totalInput.value = "";
+  document.querySelectorAll(".qty-input").forEach(input => { input.value = 0; });
+  if (!options.keepSuccess) successMessage.classList.add("hidden");
+  renderPackageButtons();
+  updateValidation();
+}
+
+function handleManualQuantityChange() {
+  if (selectedPackagePrice) {
+    packageCustomized = true;
+    totalInput.value = selectedTotal();
+    renderPackageButtons();
+  }
+  updateValidation();
+}
+
+packageButtons.forEach(button => {
+  button.addEventListener("click", () => applyPackage(Number(button.dataset.packagePrice)));
+});
+document.getElementById("clearPackage").addEventListener("click", clearPackageSelection);
 
 function selectedTotal() {
   return [...document.querySelectorAll(".qty-input")]
@@ -72,7 +145,7 @@ function updateValidation() {
   badge.className = "counter-badge neutral";
 
   if (target <= 0) {
-    message.textContent = "請先輸入總訂購數量。";
+    message.textContent = "請先輸入總訂購數量或套用套餐。";
     message.style.color = "#6b7280";
   } else if (selected === target) {
     badge.className = "counter-badge ok";
@@ -101,8 +174,15 @@ function validateForm() {
   );
 }
 
-["customerName", "customerPhone", "customerAddress", "orderTotal"].forEach(id => {
+["customerName", "customerPhone", "customerAddress"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateValidation);
+});
+totalInput.addEventListener("input", () => {
+  if (selectedPackagePrice) {
+    packageCustomized = true;
+    renderPackageButtons();
+  }
+  updateValidation();
 });
 
 submitBtn.addEventListener("click", async () => {
@@ -116,11 +196,13 @@ submitBtn.addEventListener("click", async () => {
   systemMessage.classList.add("hidden");
   validateForm();
 
-  const { error } = await db.rpc("submit_order", {
+  const { error } = await db.rpc("submit_order_with_package", {
     p_customer_name: document.getElementById("customerName").value.trim(),
     p_customer_phone: document.getElementById("customerPhone").value.trim(),
     p_customer_address: document.getElementById("customerAddress").value.trim(),
-    p_items: items
+    p_items: items,
+    p_package_price: selectedPackagePrice,
+    p_package_customized: packageCustomized
   });
 
   isSubmitting = false;
@@ -134,15 +216,14 @@ submitBtn.addEventListener("click", async () => {
 
   const customerName = document.getElementById("customerName").value.trim();
   const orderTotal = Number(totalInput.value);
-  successMessage.textContent = `訂單已送出：${customerName}，共 ${orderTotal} 份。`;
+  const packageText = selectedPackagePrice ? `，${formatPrice(selectedPackagePrice)} 元套餐` : "";
+  successMessage.textContent = `訂單已送出：${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 
   document.getElementById("customerName").value = "";
   document.getElementById("customerPhone").value = "";
   document.getElementById("customerAddress").value = "";
-  totalInput.value = "";
-  document.querySelectorAll(".qty-input").forEach(element => { element.value = 0; });
-  updateValidation();
+  clearPackageSelection({ keepSuccess: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
@@ -150,20 +231,31 @@ async function initialize() {
   productList.innerHTML = '<div class="empty">正在載入品項…</div>';
   try {
     db = createClient();
-    const { data, error } = await db
-      .from("products")
-      .select("id,name")
-      .eq("active", true)
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true });
+    const [productResult, packageResult] = await Promise.all([
+      db.from("products")
+        .select("id,name")
+        .eq("active", true)
+        .order("sort_order", { ascending: true })
+        .order("name", { ascending: true }),
+      db.from("package_presets")
+        .select("id,price,name,package_preset_items(product_id,quantity)")
+        .eq("active", true)
+        .in("price", PACKAGE_PRICES)
+        .order("price", { ascending: true })
+    ]);
 
-    if (error) throw error;
-    products = data || [];
+    if (productResult.error) throw productResult.error;
+    if (packageResult.error) throw packageResult.error;
+    products = productResult.data || [];
+    packagePresets = packageResult.data || [];
     renderProducts();
+    renderPackageButtons();
   } catch (error) {
     db = null;
     products = [];
+    packagePresets = [];
     productList.innerHTML = '<div class="empty">暫時無法載入品項。</div>';
+    packageStatus.textContent = "暫時無法載入套餐。";
     showSystemError(error.message || "系統載入失敗，請稍後再試。");
     updateValidation();
   }
