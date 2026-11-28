@@ -46,7 +46,7 @@ create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   customer_name text not null check (char_length(trim(customer_name)) between 1 and 100),
   customer_phone text not null check (char_length(trim(customer_phone)) between 1 and 30),
-  customer_address text not null check (char_length(trim(customer_address)) between 1 and 300),
+  customer_address text not null check (char_length(trim(customer_address)) <= 300),
   total integer not null check (total > 0),
   package_price integer check (package_price is null or package_price in (6000, 7000)),
   package_customized boolean not null default false,
@@ -332,6 +332,7 @@ set search_path = public, pg_temp
 as $$
 declare
   new_order_id uuid;
+  order_address text := trim(coalesce(p_customer_address, ''));
   item jsonb;
   item_product_id uuid;
   item_quantity integer;
@@ -345,8 +346,8 @@ begin
   if char_length(trim(coalesce(p_customer_phone, ''))) not between 1 and 30 then
     raise exception '訂購人電話格式不正確';
   end if;
-  if char_length(trim(coalesce(p_customer_address, ''))) not between 1 and 300 then
-    raise exception '訂購人地址格式不正確';
+  if char_length(order_address) > 300 then
+    raise exception '訂購人地址不可超過 300 個字元';
   end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 100 then
     raise exception '訂購品項格式不正確';
@@ -377,7 +378,7 @@ begin
   end if;
 
   insert into public.orders (customer_name, customer_phone, customer_address, total)
-  values (trim(p_customer_name), trim(p_customer_phone), trim(p_customer_address), item_total)
+  values (trim(p_customer_name), trim(p_customer_phone), order_address, item_total)
   returning id into new_order_id;
 
   for item in select value from jsonb_array_elements(p_items)
@@ -462,7 +463,7 @@ begin
   if not public.is_approved_admin(auth.uid()) then
     raise exception '只有已核准的管理者可以清除訂單';
   end if;
-  delete from public.orders;
+  delete from public.orders where created_at <= statement_timestamp();
 end;
 $$;
 
@@ -478,7 +479,7 @@ revoke all on function public.submit_order_with_package(text, text, text, jsonb,
 revoke all on function public.submit_order(text, text, text, jsonb) from public;
 revoke all on function public.save_package_presets(jsonb, jsonb) from public, anon, authenticated;
 revoke all on function public.review_admin_application(uuid, text) from public;
-revoke all on function public.clear_all_orders() from public;
+revoke all on function public.clear_all_orders() from public, anon;
 revoke all on function public.is_approved_admin(uuid) from public;
 grant execute on function public.submit_order_with_package(text, text, text, jsonb, integer, boolean) to anon, authenticated;
 grant execute on function public.submit_order(text, text, text, jsonb) to anon, authenticated;

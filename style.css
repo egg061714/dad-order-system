@@ -94,6 +94,7 @@ input:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.15); border-col
 }
 .qty-control input { width: 72px; text-align: center; padding: 10px 6px; font-weight: 800; }
 .validation-message { margin-top: 14px; font-weight: 800; color: var(--muted); }
+.order-package-picker { margin: 6px 0 16px; }
 .package-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
 .package-btn {
   border: 2px solid #bfdbfe;
@@ -168,6 +169,18 @@ input:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.15); border-col
 .order-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
 .order-card-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
 .order-card h3 { margin:0; font-size:18px; }
+.order-package { margin-top: 6px; background: #f1f5f9; color: #475569; }
+.order-package.active { background: #dbeafe; color: #1e40af; }
+.confirmation-dialog {
+  width: min(390px, calc(100% - 32px));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  color: var(--text);
+}
+.confirmation-dialog::backdrop { background: rgba(15,23,42,.48); }
+.confirmation-dialog h2 { margin: 0; font-size: 20px; }
+.confirmation-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .order-meta { color: var(--muted); font-size: 14px; margin: 5px 0 10px; line-height: 1.6; }
 .order-items { margin: 0; padding-left: 20px; }
 .empty { color: var(--muted); padding: 10px 0; }

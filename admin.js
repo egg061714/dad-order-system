@@ -11,6 +11,9 @@ const applicationList = document.getElementById("applicationList");
 const packageEditorList = document.getElementById("packageEditorList");
 const packageSaveMessage = document.getElementById("packageSaveMessage");
 const savePackagePresets = document.getElementById("savePackagePresets");
+const clearOrdersButton = document.getElementById("clearOrders");
+const clearOrdersDialog = document.getElementById("clearOrdersDialog");
+const clearOrdersMessage = document.getElementById("clearOrdersMessage");
 
 let db;
 let currentUser = null;
@@ -18,6 +21,7 @@ let currentProfile = null;
 let products = [];
 let packagePresets = [];
 let orders = [];
+let isClearingOrders = false;
 
 const PACKAGE_PRICES = [6000, 7000];
 
@@ -309,6 +313,7 @@ async function loadOrders() {
   if (error) throw error;
   orders = data || [];
   renderStatsAndOrders();
+  clearOrdersButton.disabled = isClearingOrders;
 }
 
 function renderStatsAndOrders() {
@@ -338,16 +343,19 @@ function renderStatsAndOrders() {
       .map(item => `<li>${escapeHtml(item.product_name)} × ${item.quantity}</li>`)
       .join("");
     const packageLabel = order.package_price
-      ? `${formatPrice(order.package_price)} 元套餐${order.package_customized ? "（已微調）" : ""}`
-      : "手動選擇";
+      ? `套餐：${formatPrice(order.package_price)} 元${order.package_customized ? "（已微調）" : ""}`
+      : "未指定套餐";
     card.innerHTML = `
       <div class="order-card-head">
-        <h3>${escapeHtml(order.customer_name)}｜${packageLabel}｜共 ${order.total} 份</h3>
+        <div>
+          <h3>${escapeHtml(order.customer_name)}｜共 ${order.total} 份</h3>
+          <span class="status-chip order-package${order.package_price ? " active" : ""}">${packageLabel}</span>
+        </div>
         <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
       </div>
       <div class="order-meta">
         電話：${escapeHtml(order.customer_phone)}<br>
-        地址：${escapeHtml(order.customer_address)}<br>
+        地址：${escapeHtml(order.customer_address || "未填寫")}<br>
         建立：${formatDate(order.created_at)}
       </div>
       <ul class="order-items">${itemText}</ul>`;
@@ -364,11 +372,41 @@ function renderStatsAndOrders() {
   });
 }
 
-document.getElementById("clearOrders").addEventListener("click", async () => {
-  if (!confirm("確定清除全部訂單？這個動作無法復原。")) return;
-  const { error } = await db.rpc("clear_all_orders");
-  if (error) return showPageError(error.message);
-  await loadOrders();
+clearOrdersButton.addEventListener("click", () => {
+  if (!orders.length) {
+    setMessage(clearOrdersMessage, "目前沒有可清除的訂單。", "success");
+    return;
+  }
+  clearOrdersMessage.classList.add("hidden");
+  clearOrdersDialog.returnValue = "";
+  clearOrdersDialog.showModal();
+});
+
+clearOrdersDialog.addEventListener("close", async () => {
+  if (clearOrdersDialog.returnValue !== "confirm" || isClearingOrders) return;
+  isClearingOrders = true;
+  clearOrdersButton.disabled = true;
+  clearOrdersButton.textContent = "清除中…";
+
+  try {
+    const { error } = await db.rpc("clear_all_orders");
+    if (error) throw error;
+    orders = [];
+    renderStatsAndOrders();
+    try {
+      await loadOrders();
+      setMessage(clearOrdersMessage, "已清除全部訂單。", "success");
+    } catch {
+      renderStatsAndOrders();
+      setMessage(clearOrdersMessage, "清除已完成，請重新整理訂單紀錄。", "success");
+    }
+  } catch (error) {
+    setMessage(clearOrdersMessage, `清除失敗：${error.message}`);
+  } finally {
+    isClearingOrders = false;
+    clearOrdersButton.disabled = false;
+    clearOrdersButton.textContent = "清除全部訂單";
+  }
 });
 
 async function loadApplications() {
@@ -423,6 +461,7 @@ function statusLabel(status) {
 async function loadDashboard() {
   pageMessage.classList.add("hidden");
   savePackagePresets.disabled = true;
+  clearOrdersButton.disabled = true;
   try {
     const loadPackageEditor = Promise.all([loadProducts(), loadPackagePresets()]).then(() => {
       savePackagePresets.disabled = false;

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>訂單後台管理</title>
-  <link rel="stylesheet" href="style.css?v=20261128-2" />
+  <link rel="stylesheet" href="style.css?v=20261128-3" />
 </head>
 <body>
   <header class="topbar">
@@ -99,8 +99,9 @@
       <section class="card">
         <div class="section-title-row horizontal-mobile">
           <h2>統計</h2>
-          <button id="clearOrders" class="danger-outline" type="button">清除全部訂單</button>
+          <button id="clearOrders" class="danger-outline" type="button" disabled>清除全部訂單</button>
         </div>
+        <div id="clearOrdersMessage" class="form-message hidden" role="status"></div>
         <div class="stats-grid">
           <div class="stat-box"><span>訂單數</span><strong id="orderCount">0</strong></div>
           <div class="stat-box"><span>商品總數</span><strong id="itemCount">0</strong></div>
@@ -126,9 +127,20 @@
     </div>
   </main>
 
+  <dialog id="clearOrdersDialog" class="confirmation-dialog" aria-labelledby="clearOrdersTitle">
+    <form method="dialog">
+      <h2 id="clearOrdersTitle">清除全部訂單？</h2>
+      <p>清除後無法復原。</p>
+      <div class="confirmation-actions">
+        <button class="small-btn" value="cancel" autofocus>取消</button>
+        <button class="danger-outline" value="confirm">確認清除</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-2"></script>
-  <script src="admin.js?v=20261128-2"></script>
+  <script src="admin.js?v=20261128-3"></script>
 </body>
 </html>

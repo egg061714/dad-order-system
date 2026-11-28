@@ -73,8 +73,10 @@ function renderPackageButtons() {
     const price = Number(button.dataset.packagePrice);
     const preset = packagePresets.find(item => Number(item.price) === price);
     const hasItems = Boolean(preset?.package_preset_items?.length);
+    const selected = selectedPackagePrice === price;
     button.disabled = !hasItems;
-    button.classList.toggle("selected", selectedPackagePrice === price);
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
   });
 
   if (selectedPackagePrice) {
@@ -166,15 +168,14 @@ function updateValidation() {
 function validateForm() {
   const name = document.getElementById("customerName").value.trim();
   const phone = document.getElementById("customerPhone").value.trim();
-  const address = document.getElementById("customerAddress").value.trim();
   const target = Math.floor(Number(totalInput.value) || 0);
   submitBtn.disabled = Boolean(
-    isSubmitting || !db || !name || !phone || !address ||
+    isSubmitting || !db || !name || !phone ||
     target <= 0 || products.length === 0 || selectedTotal() !== target
   );
 }
 
-["customerName", "customerPhone", "customerAddress"].forEach(id => {
+["customerName", "customerPhone"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateValidation);
 });
 totalInput.addEventListener("input", () => {
@@ -189,6 +190,9 @@ submitBtn.addEventListener("click", async () => {
   const items = [...document.querySelectorAll(".qty-input")]
     .map(element => ({ product_id: element.dataset.id, qty: Number(element.value) || 0 }))
     .filter(item => item.qty > 0);
+  const customerName = document.getElementById("customerName").value.trim();
+  const orderTotal = selectedTotal();
+  const packagePrice = selectedPackagePrice;
 
   isSubmitting = true;
   submitBtn.textContent = "送出中…";
@@ -197,11 +201,11 @@ submitBtn.addEventListener("click", async () => {
   validateForm();
 
   const { error } = await db.rpc("submit_order_with_package", {
-    p_customer_name: document.getElementById("customerName").value.trim(),
+    p_customer_name: customerName,
     p_customer_phone: document.getElementById("customerPhone").value.trim(),
     p_customer_address: document.getElementById("customerAddress").value.trim(),
     p_items: items,
-    p_package_price: selectedPackagePrice,
+    p_package_price: packagePrice,
     p_package_customized: packageCustomized
   });
 
@@ -214,9 +218,7 @@ submitBtn.addEventListener("click", async () => {
     return;
   }
 
-  const customerName = document.getElementById("customerName").value.trim();
-  const orderTotal = Number(totalInput.value);
-  const packageText = selectedPackagePrice ? `，${formatPrice(selectedPackagePrice)} 元套餐` : "";
+  const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐` : "";
   successMessage.textContent = `訂單已送出：${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 
