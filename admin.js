@@ -1,4 +1,6 @@
 const { createClient, escapeHtml, formatDate } = window.orderSystem;
+const { orderDate, summarizeOrders } = window.orderReport;
+const { downloadWorkbook } = window.orderExport;
 
 const authPanel = document.getElementById("authPanel");
 const accountStatus = document.getElementById("accountStatus");
@@ -14,6 +16,13 @@ const savePackagePresets = document.getElementById("savePackagePresets");
 const clearOrdersButton = document.getElementById("clearOrders");
 const clearOrdersDialog = document.getElementById("clearOrdersDialog");
 const clearOrdersMessage = document.getElementById("clearOrdersMessage");
+const exportOrdersButton = document.getElementById("exportOrders");
+const exportOrdersMessage = document.getElementById("exportOrdersMessage");
+const dailyOrderStats = document.getElementById("dailyOrderStats");
+const orderDateFilter = document.getElementById("orderDateFilter");
+const dailyDishTotals = document.getElementById("dailyDishTotals");
+const dailyDishList = document.getElementById("dailyDishList");
+const refreshOrdersButton = document.getElementById("refreshOrders");
 
 let db;
 let currentUser = null;
@@ -21,7 +30,10 @@ let currentProfile = null;
 let products = [];
 let packagePresets = [];
 let orders = [];
+let orderReport = summarizeOrders(orders);
+let isLoadingOrders = false;
 let isClearingOrders = false;
+let isExportingOrders = false;
 
 const PACKAGE_PRICES = [6000, 7000];
 
@@ -305,38 +317,93 @@ document.getElementById("addProductForm").addEventListener("submit", async event
 });
 
 async function loadOrders() {
+  if (isLoadingOrders) return;
+  isLoadingOrders = true;
+  updateOrderActions();
   history.innerHTML = '<div class="empty">載入中…</div>';
-  const { data, error } = await db
-    .from("orders")
-    .select("id,customer_name,customer_phone,customer_address,total,package_price,package_customized,created_at,order_items(product_name,quantity)")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  orders = data || [];
-  renderStatsAndOrders();
-  clearOrdersButton.disabled = isClearingOrders;
+  try {
+    const pageSize = 500;
+    const records = [];
+    let lastId;
+    while (true) {
+      let query = db.from("orders")
+        .select("id,order_date,customer_name,customer_phone,customer_address,total,package_price,package_customized,created_at,order_items(product_name,quantity)")
+        .order("id")
+        .limit(pageSize);
+      if (lastId) query = query.gt("id", lastId);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (!data?.length) break;
+      records.push(...data);
+      if (data.length < pageSize) break;
+      lastId = data[data.length - 1].id;
+    }
+    orders = records.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
+    renderStatsAndOrders();
+  } catch (error) {
+    if (orders.length) renderOrderHistory();
+    else history.innerHTML = '<div class="empty">訂單載入失敗，請重新整理。</div>';
+    throw error;
+  } finally {
+    isLoadingOrders = false;
+    updateOrderActions();
+  }
 }
 
-function renderStatsAndOrders() {
-  const totalItems = orders.reduce((sum, order) => sum + Number(order.total || 0), 0);
-  document.getElementById("orderCount").textContent = orders.length;
-  document.getElementById("itemCount").textContent = totalItems;
+function updateOrderActions() {
+  const busy = isLoadingOrders || isClearingOrders;
+  clearOrdersButton.disabled = busy || !orders.length;
+  refreshOrdersButton.disabled = busy;
+  orderDateFilter.disabled = busy || !orderReport.days.length;
+  exportOrdersButton.disabled = busy || isExportingOrders || !orders.length;
+}
 
-  const totals = {};
-  orders.forEach(order => (order.order_items || []).forEach(item => {
-    totals[item.product_name] = (totals[item.product_name] || 0) + Number(item.quantity || 0);
-  }));
-
-  const entries = Object.entries(totals).sort((a, b) => b[1] - a[1]);
-  summaryList.innerHTML = entries.length ? "" : '<div class="empty">尚無訂單統計。</div>';
+function renderDishTotals(list, dishes) {
+  const entries = [...dishes].sort(([nameA, qtyA], [nameB, qtyB]) => qtyB - qtyA || nameA.localeCompare(nameB, "zh-TW"));
+  list.innerHTML = entries.length ? "" : '<div class="empty">尚無菜色統計。</div>';
   entries.forEach(([name, quantity]) => {
     const row = document.createElement("div");
     row.className = "summary-row";
-    row.innerHTML = `<span>${escapeHtml(name)}</span><strong>${quantity}</strong>`;
-    summaryList.appendChild(row);
+    row.innerHTML = `<span>${escapeHtml(name)}</span><strong>${quantity.toLocaleString("zh-TW")}</strong>`;
+    list.appendChild(row);
   });
+}
 
-  history.innerHTML = orders.length ? "" : '<div class="empty">目前沒有訂單紀錄。</div>';
-  orders.forEach(order => {
+function renderStatsAndOrders() {
+  orderReport = summarizeOrders(orders);
+  const { total, days } = orderReport;
+  document.getElementById("orderCount").textContent = total.orders.toLocaleString("zh-TW");
+  document.getElementById("itemCount").textContent = total.items.toLocaleString("zh-TW");
+  document.getElementById("package6000Count").textContent = total.package6000.toLocaleString("zh-TW");
+  document.getElementById("package7000Count").textContent = total.package7000.toLocaleString("zh-TW");
+  renderDishTotals(summaryList, total.dishes);
+
+  const selectedDate = orderDateFilter.value;
+  orderDateFilter.innerHTML = '<option value="">全部日期</option>';
+  dailyOrderStats.innerHTML = days.length ? "" : '<tr><td colspan="6">目前沒有訂單。</td></tr>';
+  days.forEach(day => {
+    const row = document.createElement("tr");
+    const dateOption = document.createElement("option");
+    dateOption.value = day.date;
+    dateOption.textContent = day.date;
+    orderDateFilter.appendChild(dateOption);
+    const counts = [day.orders, day.items, day.package6000, day.package7000, day.noPackage]
+      .map(count => `<td>${count.toLocaleString("zh-TW")}</td>`);
+    row.innerHTML = `<th scope="row">${escapeHtml(day.date)}</th>${counts.join("")}`;
+    dailyOrderStats.appendChild(row);
+  });
+  orderDateFilter.value = days.some(day => day.date === selectedDate) ? selectedDate : "";
+  renderOrderHistory();
+}
+
+function renderOrderHistory() {
+  const day = orderReport.days.find(entry => entry.date === orderDateFilter.value);
+  const visibleOrders = day ? orders.filter(order => orderDate(order) === day.date) : orders;
+  dailyDishTotals.classList.toggle("hidden", !day);
+  if (day) renderDishTotals(dailyDishList, day.dishes);
+
+  history.innerHTML = visibleOrders.length ? "" : '<div class="empty">目前沒有訂單紀錄。</div>';
+  visibleOrders.forEach(order => {
     const card = document.createElement("div");
     card.className = "order-card";
     const itemText = (order.order_items || [])
@@ -354,6 +421,7 @@ function renderStatsAndOrders() {
         <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
       </div>
       <div class="order-meta">
+        訂購日期：<strong>${escapeHtml(orderDate(order))}</strong><br>
         電話：${escapeHtml(order.customer_phone)}<br>
         地址：${escapeHtml(order.customer_address || "未填寫")}<br>
         建立：${formatDate(order.created_at)}
@@ -367,16 +435,32 @@ function renderStatsAndOrders() {
       if (!confirm("確定刪除這筆訂單？")) return;
       const { error } = await db.from("orders").delete().eq("id", button.dataset.orderId);
       if (error) return showPageError(error.message);
-      await loadOrders();
+      await loadOrders().catch(error => showPageError(error.message));
     });
   });
 }
 
-clearOrdersButton.addEventListener("click", () => {
-  if (!orders.length) {
-    setMessage(clearOrdersMessage, "目前沒有可清除的訂單。", "success");
-    return;
+orderDateFilter.addEventListener("change", renderOrderHistory);
+
+exportOrdersButton.addEventListener("click", async () => {
+  if (exportOrdersButton.disabled) return;
+  isExportingOrders = true;
+  exportOrdersButton.textContent = "匯出中…";
+  exportOrdersMessage.classList.add("hidden");
+  updateOrderActions();
+  try {
+    await downloadWorkbook(orders, orderReport);
+  } catch (error) {
+    setMessage(exportOrdersMessage, `Excel 匯出失敗：${error.message}`);
+  } finally {
+    isExportingOrders = false;
+    exportOrdersButton.textContent = "匯出全部 Excel";
+    updateOrderActions();
   }
+});
+
+clearOrdersButton.addEventListener("click", () => {
+  if (clearOrdersButton.disabled) return;
   clearOrdersMessage.classList.add("hidden");
   clearOrdersDialog.returnValue = "";
   clearOrdersDialog.showModal();
@@ -385,8 +469,8 @@ clearOrdersButton.addEventListener("click", () => {
 clearOrdersDialog.addEventListener("close", async () => {
   if (clearOrdersDialog.returnValue !== "confirm" || isClearingOrders) return;
   isClearingOrders = true;
-  clearOrdersButton.disabled = true;
   clearOrdersButton.textContent = "清除中…";
+  updateOrderActions();
 
   try {
     const { error } = await db.rpc("clear_all_orders");
@@ -404,8 +488,8 @@ clearOrdersDialog.addEventListener("close", async () => {
     setMessage(clearOrdersMessage, `清除失敗：${error.message}`);
   } finally {
     isClearingOrders = false;
-    clearOrdersButton.disabled = false;
     clearOrdersButton.textContent = "清除全部訂單";
+    updateOrderActions();
   }
 });
 
@@ -472,7 +556,7 @@ async function loadDashboard() {
   }
 }
 
-document.getElementById("refreshOrders").addEventListener("click", () => loadOrders().catch(error => showPageError(error.message)));
+refreshOrdersButton.addEventListener("click", () => loadOrders().catch(error => showPageError(error.message)));
 document.getElementById("refreshApplications").addEventListener("click", () => loadApplications().catch(error => showPageError(error.message)));
 
 async function initialize() {

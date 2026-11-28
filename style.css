@@ -166,6 +166,23 @@ input:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.15); border-col
 .stat-box { padding: 16px; border-radius: 14px; background: #f8fafc; border: 1px solid var(--border); }
 .stat-box span { display: block; color: var(--muted); font-size: 14px; }
 .stat-box strong { display: block; margin-top: 5px; font-size: 28px; }
+.report-heading h2 { margin: 0; }
+.report-heading { margin-bottom: 16px; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.report-subheading { margin: 18px 0 10px; font-size: 16px; }
+.report-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.report-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+.report-table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 14px; }
+.report-table th, .report-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+.report-table thead { background: #eff6ff; }
+.report-table th:first-child { text-align: left; }
+.report-table tbody tr:last-child > * { border-bottom: none; }
+.report-table tbody td[colspan] { text-align: left; color: var(--muted); }
+.report-date-filter { gap: 4px; font-size: 13px; }
+.report-date-filter select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font: inherit; color: inherit; }
+.dish-totals { margin-bottom: 14px; }
+.dish-totals summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.dish-totals .summary-list { margin-top: 8px; }
 .order-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
 .order-card-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
 .order-card h3 { margin:0; font-size:18px; }

@@ -48,5 +48,18 @@
     }
   }
 
-  window.orderSystem = { createClient, escapeHtml, formatDate, hasValidConfig };
+  const taipeiDateFormat = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+
+  function taipeiDate(value = new Date()) {
+    const parts = taipeiDateFormat.formatToParts(new Date(value));
+    const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${fields.year}-${fields.month}-${fields.day}`;
+  }
+
+  window.orderSystem = { createClient, escapeHtml, formatDate, hasValidConfig, taipeiDate };
 })();

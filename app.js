@@ -1,7 +1,8 @@
-const { createClient, escapeHtml } = window.orderSystem;
+const { createClient, escapeHtml, taipeiDate } = window.orderSystem;
 
 const PACKAGE_PRICES = [6000, 7000];
 const productList = document.getElementById("productList");
+const orderDateInput = document.getElementById("orderDate");
 const totalInput = document.getElementById("orderTotal");
 const badge = document.getElementById("counterBadge");
 const message = document.getElementById("validationMessage");
@@ -17,6 +18,8 @@ let packagePresets = [];
 let selectedPackagePrice = null;
 let packageCustomized = false;
 let isSubmitting = false;
+
+orderDateInput.value = taipeiDate();
 
 function formatPrice(price) {
   return Number(price).toLocaleString("zh-TW");
@@ -146,7 +149,10 @@ function updateValidation() {
   badge.textContent = `已選 ${selected} / 總數 ${target}`;
   badge.className = "counter-badge neutral";
 
-  if (target <= 0) {
+  if (!orderDateInput.validity.valid) {
+    message.textContent = "請先選擇訂購日期。";
+    message.style.color = "#b45309";
+  } else if (target <= 0) {
     message.textContent = "請先輸入總訂購數量或套用套餐。";
     message.style.color = "#6b7280";
   } else if (selected === target) {
@@ -170,12 +176,12 @@ function validateForm() {
   const phone = document.getElementById("customerPhone").value.trim();
   const target = Math.floor(Number(totalInput.value) || 0);
   submitBtn.disabled = Boolean(
-    isSubmitting || !db || !name || !phone ||
+    isSubmitting || !db || !name || !phone || !orderDateInput.validity.valid ||
     target <= 0 || products.length === 0 || selectedTotal() !== target
   );
 }
 
-["customerName", "customerPhone"].forEach(id => {
+["customerName", "customerPhone", "orderDate"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateValidation);
 });
 totalInput.addEventListener("input", () => {
@@ -191,6 +197,7 @@ submitBtn.addEventListener("click", async () => {
     .map(element => ({ product_id: element.dataset.id, qty: Number(element.value) || 0 }))
     .filter(item => item.qty > 0);
   const customerName = document.getElementById("customerName").value.trim();
+  const orderDate = orderDateInput.value;
   const orderTotal = selectedTotal();
   const packagePrice = selectedPackagePrice;
 
@@ -200,13 +207,14 @@ submitBtn.addEventListener("click", async () => {
   systemMessage.classList.add("hidden");
   validateForm();
 
-  const { error } = await db.rpc("submit_order_with_package", {
+  const { error } = await db.rpc("submit_order_for_date", {
     p_customer_name: customerName,
     p_customer_phone: document.getElementById("customerPhone").value.trim(),
     p_customer_address: document.getElementById("customerAddress").value.trim(),
     p_items: items,
     p_package_price: packagePrice,
-    p_package_customized: packageCustomized
+    p_package_customized: packageCustomized,
+    p_order_date: orderDate
   });
 
   isSubmitting = false;
@@ -219,12 +227,13 @@ submitBtn.addEventListener("click", async () => {
   }
 
   const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐` : "";
-  successMessage.textContent = `訂單已送出：${customerName}${packageText}，共 ${orderTotal} 份。`;
+  successMessage.textContent = `訂單已送出：${orderDate}，${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 
   document.getElementById("customerName").value = "";
   document.getElementById("customerPhone").value = "";
   document.getElementById("customerAddress").value = "";
+  orderDateInput.value = taipeiDate();
   clearPackageSelection({ keepSuccess: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
 });

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>訂單後台管理</title>
-  <link rel="stylesheet" href="style.css?v=20261128-3" />
+  <link rel="stylesheet" href="style.css?v=20261128-4" />
 </head>
 <body>
   <header class="topbar">
@@ -71,7 +71,67 @@
         <button class="small-btn" data-logout type="button">登出</button>
       </section>
 
-      <section class="card">
+      <section class="card full-card">
+        <div class="section-title-row report-heading">
+          <h2>訂單統計</h2>
+          <div class="report-actions">
+            <button id="exportOrders" class="secondary-btn compact-btn" type="button" disabled>匯出全部 Excel</button>
+            <button id="clearOrders" class="danger-outline" type="button" disabled>清除全部訂單</button>
+          </div>
+        </div>
+        <div id="clearOrdersMessage" class="form-message hidden" role="status"></div>
+        <div id="exportOrdersMessage" class="form-message hidden" role="status"></div>
+
+        <h3 class="report-subheading">全部總計</h3>
+        <div class="stats-grid report-stats">
+          <div class="stat-box"><span>訂單筆數</span><strong id="orderCount">—</strong></div>
+          <div class="stat-box"><span>菜色總份數</span><strong id="itemCount">—</strong></div>
+          <div class="stat-box"><span>6,000 元套餐（筆）</span><strong id="package6000Count">—</strong></div>
+          <div class="stat-box"><span>7,000 元套餐（筆）</span><strong id="package7000Count">—</strong></div>
+        </div>
+        <details class="dish-totals">
+          <summary>各菜色總份數</summary>
+          <div id="summaryList" class="summary-list"></div>
+        </details>
+
+        <h3 class="report-subheading">每日統計</h3>
+        <div class="report-table-wrap" tabindex="0" role="region" aria-label="每日訂單統計">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th scope="col">訂購日期</th>
+                <th scope="col">訂單筆數</th>
+                <th scope="col">菜色份數</th>
+                <th scope="col">6,000 元套餐</th>
+                <th scope="col">7,000 元套餐</th>
+                <th scope="col">未指定套餐</th>
+              </tr>
+            </thead>
+            <tbody id="dailyOrderStats"><tr><td colspan="6">載入中…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card full-card">
+        <div class="section-title-row report-heading">
+          <h2>訂單紀錄</h2>
+          <div class="report-actions">
+            <label class="report-date-filter">訂購日期
+              <select id="orderDateFilter" disabled>
+                <option value="">全部日期</option>
+              </select>
+            </label>
+            <button id="refreshOrders" class="small-btn" type="button">重新整理</button>
+          </div>
+        </div>
+        <details id="dailyDishTotals" class="dish-totals hidden">
+          <summary>所選日期的菜色份數</summary>
+          <div id="dailyDishList" class="summary-list"></div>
+        </details>
+        <div id="orderHistory" class="order-history"></div>
+      </section>
+
+      <section class="card full-card">
         <h2>品項管理</h2>
         <p class="helper-text">每一道菜只需要建立一次；相同菜色可同時用在兩種套餐。</p>
         <form id="addProductForm" class="inline-form">
@@ -96,19 +156,6 @@
         <div id="packageSaveMessage" class="form-message hidden" role="status"></div>
       </section>
 
-      <section class="card">
-        <div class="section-title-row horizontal-mobile">
-          <h2>統計</h2>
-          <button id="clearOrders" class="danger-outline" type="button" disabled>清除全部訂單</button>
-        </div>
-        <div id="clearOrdersMessage" class="form-message hidden" role="status"></div>
-        <div class="stats-grid">
-          <div class="stat-box"><span>訂單數</span><strong id="orderCount">0</strong></div>
-          <div class="stat-box"><span>商品總數</span><strong id="itemCount">0</strong></div>
-        </div>
-        <div id="summaryList" class="summary-list"></div>
-      </section>
-
       <section class="card full-card">
         <div class="section-title-row horizontal-mobile">
           <h2>管理者申請</h2>
@@ -117,13 +164,6 @@
         <div id="applicationList" class="application-list"></div>
       </section>
 
-      <section class="card full-card">
-        <div class="section-title-row horizontal-mobile">
-          <h2>訂單紀錄</h2>
-          <button id="refreshOrders" class="small-btn" type="button">重新整理</button>
-        </div>
-        <div id="orderHistory" class="order-history"></div>
-      </section>
     </div>
   </main>
 
@@ -140,7 +180,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
-  <script src="database.js?v=20261128-2"></script>
-  <script src="admin.js?v=20261128-3"></script>
+  <script src="database.js?v=20261128-4"></script>
+  <script src="order-report.js?v=20261128-4"></script>
+  <script src="order-export.js?v=20261128-4"></script>
+  <script src="admin.js?v=20261128-4"></script>
 </body>
 </html>
