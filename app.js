@@ -3,6 +3,7 @@ const { createClient, escapeHtml, taipeiDate } = window.orderSystem;
 const PACKAGE_PRICES = [6000, 7000];
 const productList = document.getElementById("productList");
 const orderDateInput = document.getElementById("orderDate");
+const mealPeriodInput = document.getElementById("orderMealPeriod");
 const totalInput = document.getElementById("orderTotal");
 const badge = document.getElementById("counterBadge");
 const message = document.getElementById("validationMessage");
@@ -152,6 +153,9 @@ function updateValidation() {
   if (!orderDateInput.validity.valid) {
     message.textContent = "請先選擇訂購日期。";
     message.style.color = "#b45309";
+  } else if (!mealPeriodInput.validity.valid) {
+    message.textContent = "請先選擇中午或晚上。";
+    message.style.color = "#b45309";
   } else if (target <= 0) {
     message.textContent = "請先輸入總訂購數量或套用套餐。";
     message.style.color = "#6b7280";
@@ -176,12 +180,12 @@ function validateForm() {
   const phone = document.getElementById("customerPhone").value.trim();
   const target = Math.floor(Number(totalInput.value) || 0);
   submitBtn.disabled = Boolean(
-    isSubmitting || !db || !name || !phone || !orderDateInput.validity.valid ||
+    isSubmitting || !db || !name || !phone || !orderDateInput.validity.valid || !mealPeriodInput.validity.valid ||
     target <= 0 || products.length === 0 || selectedTotal() !== target
   );
 }
 
-["customerName", "customerPhone", "orderDate"].forEach(id => {
+["customerName", "customerPhone", "orderDate", "orderMealPeriod"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateValidation);
 });
 totalInput.addEventListener("input", () => {
@@ -198,6 +202,8 @@ submitBtn.addEventListener("click", async () => {
     .filter(item => item.qty > 0);
   const customerName = document.getElementById("customerName").value.trim();
   const orderDate = orderDateInput.value;
+  const mealPeriod = mealPeriodInput.value;
+  const mealText = mealPeriodInput.selectedOptions[0].textContent;
   const orderTotal = selectedTotal();
   const packagePrice = selectedPackagePrice;
 
@@ -207,14 +213,15 @@ submitBtn.addEventListener("click", async () => {
   systemMessage.classList.add("hidden");
   validateForm();
 
-  const { error } = await db.rpc("submit_order_for_date", {
+  const { error } = await db.rpc("submit_order_for_meal", {
     p_customer_name: customerName,
     p_customer_phone: document.getElementById("customerPhone").value.trim(),
     p_customer_address: document.getElementById("customerAddress").value.trim(),
     p_items: items,
     p_package_price: packagePrice,
     p_package_customized: packageCustomized,
-    p_order_date: orderDate
+    p_order_date: orderDate,
+    p_meal_period: mealPeriod
   });
 
   isSubmitting = false;
@@ -227,13 +234,14 @@ submitBtn.addEventListener("click", async () => {
   }
 
   const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐` : "";
-  successMessage.textContent = `訂單已送出：${orderDate}，${customerName}${packageText}，共 ${orderTotal} 份。`;
+  successMessage.textContent = `訂單已送出：${orderDate} ${mealText}，${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 
   document.getElementById("customerName").value = "";
   document.getElementById("customerPhone").value = "";
   document.getElementById("customerAddress").value = "";
   orderDateInput.value = taipeiDate();
+  mealPeriodInput.value = "";
   clearPackageSelection({ keepSuccess: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
 });

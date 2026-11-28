@@ -58,6 +58,7 @@ alter table public.orders add column if not exists package_price integer;
 alter table public.orders add column if not exists package_customized boolean not null default false;
 alter table public.orders add column if not exists order_date date;
 alter table public.orders alter column order_date set default ((now() at time zone 'Asia/Taipei')::date);
+alter table public.orders add column if not exists meal_period text check (meal_period in ('lunch', 'dinner'));
 
 do $$
 begin
@@ -458,6 +459,37 @@ begin
 end;
 $$;
 
+create or replace function public.submit_order_for_meal(
+  p_customer_name text,
+  p_customer_phone text,
+  p_customer_address text,
+  p_items jsonb,
+  p_package_price integer,
+  p_package_customized boolean,
+  p_order_date date,
+  p_meal_period text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  new_order_id uuid;
+begin
+  if p_meal_period is null or p_meal_period not in ('lunch', 'dinner') then
+    raise exception '請選擇中午或晚上';
+  end if;
+
+  new_order_id := public.submit_order_for_date(
+    p_customer_name, p_customer_phone, p_customer_address, p_items,
+    p_package_price, p_package_customized, p_order_date
+  );
+  update public.orders set meal_period = p_meal_period where id = new_order_id;
+  return new_order_id;
+end;
+$$;
+
 create or replace function public.review_admin_application(p_user_id uuid, p_status text)
 returns void
 language plpgsql
@@ -521,6 +553,8 @@ grant execute on function public.clear_all_orders() to authenticated;
 grant execute on function public.is_approved_admin(uuid) to anon, authenticated;
 revoke all on function public.submit_order_for_date(text, text, text, jsonb, integer, boolean, date) from public, anon, authenticated;
 grant execute on function public.submit_order_for_date(text, text, text, jsonb, integer, boolean, date) to anon, authenticated;
+revoke all on function public.submit_order_for_meal(text, text, text, jsonb, integer, boolean, date, text) from public, anon, authenticated;
+grant execute on function public.submit_order_for_meal(text, text, text, jsonb, integer, boolean, date, text) to anon, authenticated;
 
 -- 首位管理者設定方式：
 -- 1. 先從 admin.html 的「申請成為管理者」建立自己的帳號並完成信箱驗證。

@@ -54,7 +54,7 @@ body {
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-grid .full { grid-column: 1 / -1; }
 label { display: flex; flex-direction: column; gap: 8px; font-weight: 700; }
-input, textarea {
+input, textarea, .form-grid select {
   width: 100%;
   padding: 14px 15px;
   border: 1px solid var(--border);
@@ -63,7 +63,7 @@ input, textarea {
   background: #fff;
   font-family: inherit;
 }
-input:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.15); border-color: var(--accent); }
+input:focus, textarea:focus, .form-grid select:focus { outline: 2px solid rgba(37,99,235,.15); border-color: var(--accent); }
 .section-title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .counter-badge { padding: 8px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; }
 .counter-badge.neutral { background: #eef2f7; color: #475569; }
@@ -178,6 +178,10 @@ input:focus, textarea:focus { outline: 2px solid rgba(37,99,235,.15); border-col
 .report-table th:first-child { text-align: left; }
 .report-table tbody tr:last-child > * { border-bottom: none; }
 .report-table tbody td[colspan] { text-align: left; color: var(--muted); }
+.dish-report-wrap { max-height: 24rem; overflow: auto; }
+.dish-report-table thead th { position: sticky; top: 0; background: #eff6ff; }
+.dish-report-table tr > :nth-child(-n+3) { text-align: left; }
+.dish-report-total { background: #f1f5f9; font-weight: 700; }
 .report-date-filter { gap: 4px; font-size: 13px; }
 .report-date-filter select { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font: inherit; color: inherit; }
 .dish-totals { margin-bottom: 14px; }

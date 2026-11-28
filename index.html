@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>客戶訂單登記</title>
-  <link rel="stylesheet" href="style.css?v=20261128-4" />
+  <link rel="stylesheet" href="style.css?v=20261128-5" />
 </head>
 <body>
   <header class="topbar">
@@ -19,8 +19,15 @@
     <section class="card">
       <h2>訂購人資料</h2>
       <div class="form-grid">
-        <label class="full">訂購日期
+        <label>訂購日期
           <input id="orderDate" type="date" min="1900-01-01" max="9999-12-31" required />
+        </label>
+        <label>餐期
+          <select id="orderMealPeriod" required>
+            <option value="">選擇中午或晚上</option>
+            <option value="lunch">中午</option>
+            <option value="dinner">晚上</option>
+          </select>
         </label>
         <label>訂購人名稱
           <input id="customerName" type="text" placeholder="例如：王先生" autocomplete="name" />
@@ -62,6 +69,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-4"></script>
-  <script src="app.js?v=20261128-4"></script>
+  <script src="app.js?v=20261128-5"></script>
 </body>
 </html>

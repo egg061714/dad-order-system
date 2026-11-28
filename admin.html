@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>訂單後台管理</title>
-  <link rel="stylesheet" href="style.css?v=20261128-4" />
+  <link rel="stylesheet" href="style.css?v=20261128-5" />
 </head>
 <body>
   <header class="topbar">
@@ -102,19 +102,22 @@
                 <th scope="col">訂購日期</th>
                 <th scope="col">訂單筆數</th>
                 <th scope="col">菜色份數</th>
+                <th scope="col">中午（筆）</th>
+                <th scope="col">晚上（筆）</th>
+                <th scope="col">未指定餐期（筆）</th>
                 <th scope="col">6,000 元套餐</th>
                 <th scope="col">7,000 元套餐</th>
                 <th scope="col">未指定套餐</th>
               </tr>
             </thead>
-            <tbody id="dailyOrderStats"><tr><td colspan="6">載入中…</td></tr></tbody>
+            <tbody id="dailyOrderStats"><tr><td colspan="9">載入中…</td></tr></tbody>
           </table>
         </div>
       </section>
 
       <section class="card full-card">
         <div class="section-title-row report-heading">
-          <h2>訂單紀錄</h2>
+          <h2>每日菜色與訂單</h2>
           <div class="report-actions">
             <label class="report-date-filter">訂購日期
               <select id="orderDateFilter" disabled>
@@ -124,10 +127,20 @@
             <button id="refreshOrders" class="small-btn" type="button">重新整理</button>
           </div>
         </div>
-        <details id="dailyDishTotals" class="dish-totals hidden">
-          <summary>所選日期的菜色份數</summary>
-          <div id="dailyDishList" class="summary-list"></div>
-        </details>
+        <h3 class="report-subheading">每日菜色份數</h3>
+        <div class="report-table-wrap dish-report-wrap" tabindex="0" role="region" aria-label="每日菜色份數">
+          <table class="report-table dish-report-table">
+            <thead id="dailyDishHead">
+              <tr>
+                <th scope="col">訂購日期</th>
+                <th scope="col">餐期</th>
+                <th scope="col">套餐</th>
+              </tr>
+            </thead>
+            <tbody id="dailyDishList"><tr><td colspan="3">載入中…</td></tr></tbody>
+          </table>
+        </div>
+        <h3 class="report-subheading">訂單紀錄</h3>
         <div id="orderHistory" class="order-history"></div>
       </section>
 
@@ -181,8 +194,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-4"></script>
-  <script src="order-report.js?v=20261128-4"></script>
-  <script src="order-export.js?v=20261128-4"></script>
-  <script src="admin.js?v=20261128-4"></script>
+  <script src="order-report.js?v=20261128-5"></script>
+  <script src="order-export.js?v=20261128-5"></script>
+  <script src="admin.js?v=20261128-5"></script>
 </body>
 </html>
