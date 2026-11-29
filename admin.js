@@ -1,5 +1,5 @@
 const { createClient, escapeHtml, formatDate } = window.orderSystem;
-const { orderDate, displayOrderDate, mealLabel, summarizeOrders, dailyDishMatrix } = window.orderReport;
+const { orderDate, displayOrderDate, mealLabel, orderPackageCount, summarizeOrders, dailyDishMatrix } = window.orderReport;
 const { downloadWorkbook } = window.orderExport;
 
 const authPanel = document.getElementById("authPanel");
@@ -329,7 +329,7 @@ async function loadOrders() {
     let lastId;
     while (true) {
       let query = db.from("orders")
-        .select("id,order_date,meal_period,customer_name,customer_phone,customer_address,total,package_price,package_customized,created_at,order_items(product_name,quantity)")
+        .select("id,order_date,meal_period,customer_name,customer_phone,customer_address,total,package_price,package_count,package_customized,created_at,order_items(product_name,quantity)")
         .order("id")
         .limit(pageSize);
       if (lastId) query = query.gt("id", lastId);
@@ -446,7 +446,7 @@ function renderOrderCard(order) {
     .map(item => `<li><span>${escapeHtml(item.product_name)}</span> <strong>× ${Number(item.quantity).toLocaleString("zh-TW")}</strong></li>`)
     .join("");
   const packageLabel = order.package_price
-    ? `${formatPrice(order.package_price)} 元套餐${order.package_customized ? "（已微調）" : ""}`
+    ? `${formatPrice(order.package_price)} 元套餐 × ${orderPackageCount(order).toLocaleString("zh-TW")} 套${order.package_customized ? "（已微調）" : ""}`
     : "未指定套餐";
   return `
     <article class="order-card">

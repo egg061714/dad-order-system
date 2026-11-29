@@ -31,6 +31,10 @@
     return mealLabels[mealKey(order)];
   }
 
+  function orderPackageCount(order) {
+    return order.package_price ? Number(order.package_count ?? 1) : 0;
+  }
+
   function emptyTotals() {
     return { orders: 0, items: 0, package6000: 0, package7000: 0, noPackage: 0, dishes: new Map() };
   }
@@ -41,7 +45,7 @@
 
     const price = Number(order.package_price);
     const group = price === 6000 ? "package6000" : price === 7000 ? "package7000" : "noPackage";
-    totals[group] += 1;
+    totals[group] += group === "noPackage" ? 1 : orderPackageCount(order);
 
     for (const item of order.order_items || []) {
       let dish = totals.dishes.get(item.product_name);
@@ -102,5 +106,5 @@
     return { columns, rows };
   }
 
-  window.orderReport = { orderDate, displayOrderDate, mealLabel, summarizeOrders, dailyDishMatrix };
+  window.orderReport = { orderDate, displayOrderDate, mealLabel, orderPackageCount, summarizeOrders, dailyDishMatrix };
 })();

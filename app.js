@@ -1,6 +1,7 @@
 const { createClient, escapeHtml } = window.orderSystem;
 
 const PACKAGE_PRICES = [6000, 7000];
+const MAX_ORDER_PORTIONS = 100000;
 const productList = document.getElementById("productList");
 const orderDateInput = document.getElementById("orderDate");
 const mealPeriodInput = document.getElementById("orderMealPeriod");
@@ -12,12 +13,17 @@ const successMessage = document.getElementById("successMessage");
 const systemMessage = document.getElementById("systemMessage");
 const packageStatus = document.getElementById("packageStatus");
 const packageButtons = [...document.querySelectorAll("[data-package-price]")];
+const packageCountInput = document.getElementById("packageCount");
+const decreasePackageCount = document.getElementById("decreasePackageCount");
+const increasePackageCount = document.getElementById("increasePackageCount");
 
 let db;
 let products = [];
 let packagePresets = [];
 let selectedPackagePrice = null;
-let packageCustomized = false;
+let packageCount = 1;
+let packageQuantities = new Map();
+const packageAdjustments = new Map();
 let isSubmitting = false;
 
 function formatPrice(price) {
@@ -54,16 +60,16 @@ function renderProducts() {
   productList.querySelectorAll("button").forEach(button => {
     button.addEventListener("click", () => {
       const input = button.closest(".product-row").querySelector(".qty-input");
-      let value = Number(input.value) || 0;
+      const value = Number(input.value) || 0;
       input.value = button.dataset.action === "plus" ? value + 1 : Math.max(0, value - 1);
-      handleManualQuantityChange();
+      handleManualQuantityChange(input);
     });
   });
 
   productList.querySelectorAll(".qty-input").forEach(input => {
     input.addEventListener("input", () => {
       input.value = Math.max(0, Math.floor(Number(input.value) || 0));
-      handleManualQuantityChange();
+      handleManualQuantityChange(input);
     });
   });
 
@@ -81,9 +87,15 @@ function renderPackageButtons() {
     button.setAttribute("aria-pressed", String(selected));
   });
 
-  if (selectedPackagePrice) {
-    packageStatus.textContent = `${formatPrice(selectedPackagePrice)} 元套餐${packageCustomized ? "（已微調）" : "已套用"}`;
-    packageStatus.className = `package-status selected${packageCustomized ? " customized" : ""}`;
+  const hasPackage = selectedPackagePrice !== null;
+  packageCountInput.disabled = !hasPackage;
+  decreasePackageCount.disabled = !hasPackage || packageCount <= 1;
+  increasePackageCount.disabled = !hasPackage || packageCount >= Number(packageCountInput.max);
+
+  if (hasPackage) {
+    const customized = packageAdjustments.size > 0;
+    packageStatus.textContent = `${formatPrice(selectedPackagePrice)} 元套餐 × ${packageCount} 套${customized ? "（已微調）" : ""}`;
+    packageStatus.className = `package-status selected${customized ? " customized" : ""}`;
     return;
   }
 
@@ -98,24 +110,36 @@ function applyPackage(price) {
   const preset = packagePresets.find(item => Number(item.price) === price);
   if (!preset?.package_preset_items?.length) return;
 
-  const quantities = new Map(
+  packageQuantities = new Map(
     preset.package_preset_items.map(item => [item.product_id, Number(item.quantity) || 0])
   );
-  document.querySelectorAll(".qty-input").forEach(input => {
-    input.value = quantities.get(input.dataset.id) || 0;
-  });
-
+  const portionsPerSet = [...packageQuantities.values()].reduce((sum, qty) => sum + qty, 0);
+  const maxSets = Math.max(1, Math.floor(MAX_ORDER_PORTIONS / portionsPerSet));
   selectedPackagePrice = price;
-  packageCustomized = false;
-  totalInput.value = selectedTotal();
+  packageCountInput.max = String(maxSets);
+  packageAdjustments.clear();
   successMessage.classList.add("hidden");
+  setPackageCount(Math.min(packageCount, maxSets));
+}
+
+function setPackageCount(count) {
+  packageCount = count;
+  packageCountInput.value = String(count);
+  document.querySelectorAll(".qty-input").forEach(input => {
+    const id = input.dataset.id;
+    input.value = Math.max(0, (packageQuantities.get(id) || 0) * count + (packageAdjustments.get(id) || 0));
+  });
+  totalInput.value = selectedTotal();
   renderPackageButtons();
   updateValidation();
 }
 
 function clearPackageSelection(options = {}) {
   selectedPackagePrice = null;
-  packageCustomized = false;
+  packageCount = 1;
+  packageCountInput.value = "1";
+  packageQuantities.clear();
+  packageAdjustments.clear();
   totalInput.value = "";
   document.querySelectorAll(".qty-input").forEach(input => { input.value = 0; });
   if (!options.keepSuccess) successMessage.classList.add("hidden");
@@ -123,9 +147,12 @@ function clearPackageSelection(options = {}) {
   updateValidation();
 }
 
-function handleManualQuantityChange() {
+function handleManualQuantityChange(input) {
   if (selectedPackagePrice) {
-    packageCustomized = true;
+    const id = input.dataset.id;
+    const difference = Number(input.value) - (packageQuantities.get(id) || 0) * packageCount;
+    if (difference) packageAdjustments.set(id, difference);
+    else packageAdjustments.delete(id);
     totalInput.value = selectedTotal();
     renderPackageButtons();
   }
@@ -135,6 +162,12 @@ function handleManualQuantityChange() {
 packageButtons.forEach(button => {
   button.addEventListener("click", () => applyPackage(Number(button.dataset.packagePrice)));
 });
+packageCountInput.addEventListener("input", () => {
+  if (selectedPackagePrice && packageCountInput.validity.valid) setPackageCount(Number(packageCountInput.value));
+  else updateValidation();
+});
+decreasePackageCount.addEventListener("click", () => setPackageCount(packageCount - 1));
+increasePackageCount.addEventListener("click", () => setPackageCount(packageCount + 1));
 document.getElementById("clearPackage").addEventListener("click", clearPackageSelection);
 
 function selectedTotal() {
@@ -143,7 +176,7 @@ function selectedTotal() {
 }
 
 function updateValidation() {
-  const target = Math.floor(Number(totalInput.value) || 0);
+  const target = Number(totalInput.value) || 0;
   const selected = selectedTotal();
   badge.textContent = `已選 ${selected} / 總數 ${target}`;
   badge.className = "counter-badge neutral";
@@ -153,6 +186,15 @@ function updateValidation() {
     message.style.color = "#b45309";
   } else if (!mealPeriodInput.validity.valid) {
     message.textContent = "請先選擇中午或晚上。";
+    message.style.color = "#b45309";
+  } else if (selectedPackagePrice && !packageCountInput.validity.valid) {
+    message.textContent = `套餐套數請輸入 1 到 ${Number(packageCountInput.max).toLocaleString("zh-TW")} 的整數。`;
+    message.style.color = "#b45309";
+  } else if (selected > MAX_ORDER_PORTIONS || target > MAX_ORDER_PORTIONS) {
+    message.textContent = "單筆訂單最多 100,000 份。";
+    message.style.color = "#b45309";
+  } else if (!Number.isInteger(target)) {
+    message.textContent = "總訂購數量請輸入整數。";
     message.style.color = "#b45309";
   } else if (target <= 0) {
     message.textContent = "請先輸入總訂購數量或套用套餐。";
@@ -176,25 +218,22 @@ function updateValidation() {
 function validateForm() {
   const name = document.getElementById("customerName").value.trim();
   const phone = document.getElementById("customerPhone").value.trim();
-  const target = Math.floor(Number(totalInput.value) || 0);
+  const target = Number(totalInput.value);
   submitBtn.disabled = Boolean(
     isSubmitting || !db || !name || !phone || !orderDateInput.validity.valid || !mealPeriodInput.validity.valid ||
-    target <= 0 || products.length === 0 || selectedTotal() !== target
+    (selectedPackagePrice && !packageCountInput.validity.valid) ||
+    !Number.isInteger(target) || target <= 0 || target > MAX_ORDER_PORTIONS ||
+    products.length === 0 || selectedTotal() !== target
   );
 }
 
 ["customerName", "customerPhone", "orderDate", "orderMealPeriod"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateValidation);
 });
-totalInput.addEventListener("input", () => {
-  if (selectedPackagePrice) {
-    packageCustomized = true;
-    renderPackageButtons();
-  }
-  updateValidation();
-});
+totalInput.addEventListener("input", updateValidation);
 
 submitBtn.addEventListener("click", async () => {
+  if (submitBtn.disabled) return;
   const items = [...document.querySelectorAll(".qty-input")]
     .map(element => ({ product_id: element.dataset.id, qty: Number(element.value) || 0 }))
     .filter(item => item.qty > 0);
@@ -205,6 +244,7 @@ submitBtn.addEventListener("click", async () => {
   const mealText = mealPeriodInput.selectedOptions[0].textContent;
   const orderTotal = selectedTotal();
   const packagePrice = selectedPackagePrice;
+  const purchasedSets = packagePrice ? packageCount : null;
 
   isSubmitting = true;
   submitBtn.textContent = "送出中…";
@@ -212,13 +252,14 @@ submitBtn.addEventListener("click", async () => {
   systemMessage.classList.add("hidden");
   validateForm();
 
-  const { error } = await db.rpc("submit_order_for_meal", {
+  const { error } = await db.rpc("submit_order_for_meal_with_package_count", {
     p_customer_name: customerName,
     p_customer_phone: document.getElementById("customerPhone").value.trim(),
     p_customer_address: document.getElementById("customerAddress").value.trim(),
     p_items: items,
     p_package_price: packagePrice,
-    p_package_customized: packageCustomized,
+    p_package_customized: packageAdjustments.size > 0,
+    p_package_count: purchasedSets,
     p_order_date: orderDate,
     p_meal_period: mealPeriod
   });
@@ -232,7 +273,7 @@ submitBtn.addEventListener("click", async () => {
     return;
   }
 
-  const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐` : "";
+  const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐 × ${purchasedSets} 套` : "";
   successMessage.textContent = `訂單已送出：${orderDateText} ${mealText}，${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 

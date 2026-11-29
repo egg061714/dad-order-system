@@ -1,5 +1,5 @@
 (function () {
-  const { orderDate, mealLabel, dailyDishMatrix } = window.orderReport;
+  const { orderDate, mealLabel, orderPackageCount, dailyDishMatrix } = window.orderReport;
   const workbookLibraryUrl = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
   const workbookLibraryIntegrity = "sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz";
 
@@ -60,8 +60,8 @@
       ["中午（筆）", 14, countFormat],
       ["晚上（筆）", 14, countFormat],
       ["未指定餐期（筆）", 22, countFormat],
-      ["6,000 元套餐（筆）", 22, countFormat],
-      ["7,000 元套餐（筆）", 22, countFormat],
+      ["6,000 元套餐（套）", 22, countFormat],
+      ["7,000 元套餐（套）", 22, countFormat],
       ["未指定套餐（筆）", 21, countFormat]
     ], [
       totalsRow("全部合計", report.total, report.mealCounts),
@@ -103,6 +103,7 @@
       ["電話", 18, "@"],
       ["地址", 44, "@", true],
       ["套餐價位（元）", 19, countFormat],
+      ["套餐套數", 14, countFormat],
       ["套餐微調", 14],
       ["總份數", 12, countFormat],
       ["菜色與份數", 58, "@", true]
@@ -110,11 +111,12 @@
       excelDate(orderDate(order)), mealLabel(order), String(order.customer_name ?? ""), String(order.customer_phone ?? ""),
       order.customer_address ? String(order.customer_address) : null,
       order.package_price ? Number(order.package_price) : null,
+      orderPackageCount(order) || null,
       order.package_price ? (order.package_customized ? "是" : "否") : null,
       Number(order.total),
       (order.order_items || []).map(item => `${item.product_name} × ${item.quantity}`).join("、")
     ]), true);
-    detail.autoFilter = `A1:I${detail.rowCount}`;
+    detail.autoFilter = `A1:J${detail.rowCount}`;
     return workbook;
   }
 

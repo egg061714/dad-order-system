@@ -108,6 +108,8 @@ input:focus, textarea:focus, .form-grid select:focus { outline: 2px solid rgba(3
 }
 .package-btn:hover:not(:disabled), .package-btn.selected { border-color: var(--accent); background: #dbeafe; }
 .package-btn.selected { box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.package-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.package-count .helper-text { margin: 0; }
 .package-status { margin-top: 12px; color: var(--muted); font-size: 14px; font-weight: 700; }
 .package-status.selected { color: #1d4ed8; }
 .package-status.customized { color: var(--warn); }

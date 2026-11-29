@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>訂單後台管理</title>
-  <link rel="stylesheet" href="style.css?v=20261129-2" />
+  <link rel="stylesheet" href="style.css?v=20261129-3" />
 </head>
 <body>
   <header class="topbar">
@@ -106,8 +106,8 @@
         <div class="stats-grid report-stats">
           <div class="stat-box"><span>訂單筆數</span><strong id="orderCount">—</strong></div>
           <div class="stat-box"><span>菜色總份數</span><strong id="itemCount">—</strong></div>
-          <div class="stat-box"><span>6,000 元套餐（筆）</span><strong id="package6000Count">—</strong></div>
-          <div class="stat-box"><span>7,000 元套餐（筆）</span><strong id="package7000Count">—</strong></div>
+          <div class="stat-box"><span>6,000 元套餐（套）</span><strong id="package6000Count">—</strong></div>
+          <div class="stat-box"><span>7,000 元套餐（套）</span><strong id="package7000Count">—</strong></div>
         </div>
         <details class="dish-totals">
           <summary>各菜色總份數</summary>
@@ -125,9 +125,9 @@
                 <th scope="col">中午（筆）</th>
                 <th scope="col">晚上（筆）</th>
                 <th scope="col">未指定餐期（筆）</th>
-                <th scope="col">6,000 元套餐</th>
-                <th scope="col">7,000 元套餐</th>
-                <th scope="col">未指定套餐</th>
+                <th scope="col">6,000 元套餐（套）</th>
+                <th scope="col">7,000 元套餐（套）</th>
+                <th scope="col">未指定套餐（筆）</th>
               </tr>
             </thead>
             <tbody id="dailyOrderStats"><tr><td colspan="9">載入中…</td></tr></tbody>
@@ -202,8 +202,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-4"></script>
-  <script src="order-report.js?v=20261129-1"></script>
-  <script src="order-export.js?v=20261128-5"></script>
-  <script src="admin.js?v=20261129-2"></script>
+  <script src="order-report.js?v=20261129-3"></script>
+  <script src="order-export.js?v=20261129-3"></script>
+  <script src="admin.js?v=20261129-3"></script>
 </body>
 </html>

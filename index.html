@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>客戶訂單登記</title>
-  <link rel="stylesheet" href="style.css?v=20261128-5" />
+  <link rel="stylesheet" href="style.css?v=20261129-3" />
 </head>
 <body>
   <header class="topbar">
@@ -56,7 +56,7 @@
           <input id="customerAddress" type="text" maxlength="300" autocomplete="street-address" />
         </label>
         <label>總共訂購數量（套用套餐後自動填入）
-          <input id="orderTotal" type="number" min="1" step="1" placeholder="例如：20" />
+          <input id="orderTotal" type="number" min="1" max="100000" step="1" placeholder="例如：20" />
         </label>
       </div>
     </section>
@@ -72,6 +72,15 @@
           <button class="package-btn" type="button" data-package-price="7000" aria-pressed="false" disabled>套用 7,000 元套餐</button>
           <button id="clearPackage" class="small-btn" type="button">清空重選</button>
         </div>
+        <div class="package-count">
+          <label for="packageCount">套餐套數</label>
+          <div class="qty-control">
+            <button id="decreasePackageCount" type="button" aria-label="減少一套" disabled>−</button>
+            <input id="packageCount" type="number" min="1" max="100000" step="1" value="1" required disabled />
+            <button id="increasePackageCount" type="button" aria-label="增加一套" disabled>＋</button>
+          </div>
+          <p class="helper-text">選好套餐後，份數會按套數自動計算。</p>
+        </div>
         <div id="packageStatus" class="package-status" role="status">正在載入套餐設定…</div>
       </div>
       <div id="productList" class="product-list"></div>
@@ -86,6 +95,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-4"></script>
-  <script src="app.js?v=20261128-6"></script>
+  <script src="app.js?v=20261129-3"></script>
 </body>
 </html>
