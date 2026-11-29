@@ -447,8 +447,8 @@ as $$
 declare
   new_order_id uuid;
 begin
-  if p_order_date is null or p_order_date not between date '1900-01-01' and date '9999-12-31' then
-    raise exception '請選擇有效的訂購日期';
+  if p_order_date is null or p_order_date not between date '2027-02-01' and date '2027-02-15' then
+    raise exception '訂購日期限 2027 年 2 月 1 日至 2 月 15 日';
   end if;
 
   new_order_id := public.submit_order_with_package(

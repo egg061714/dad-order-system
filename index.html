@@ -19,8 +19,25 @@
     <section class="card">
       <h2>訂購人資料</h2>
       <div class="form-grid">
-        <label>訂購日期
-          <input id="orderDate" type="date" min="1900-01-01" max="9999-12-31" required />
+        <label>訂購日期（2027 年）
+          <select id="orderDate" required>
+            <option value="">請選擇訂購日期</option>
+            <option value="2027-02-01">2月1號</option>
+            <option value="2027-02-02">2月2號</option>
+            <option value="2027-02-03">2月3號</option>
+            <option value="2027-02-04">2月4號</option>
+            <option value="2027-02-05">2月5號(除夕)</option>
+            <option value="2027-02-06">2月6號(初一)</option>
+            <option value="2027-02-07">2月7號(初二)</option>
+            <option value="2027-02-08">2月8號(初三)</option>
+            <option value="2027-02-09">2月9號(初四)</option>
+            <option value="2027-02-10">2月10號(初五)</option>
+            <option value="2027-02-11">2月11號(初六)</option>
+            <option value="2027-02-12">2月12號(初七)</option>
+            <option value="2027-02-13">2月13號(初八)</option>
+            <option value="2027-02-14">2月14號</option>
+            <option value="2027-02-15">2月15號</option>
+          </select>
         </label>
         <label>餐期
           <select id="orderMealPeriod" required>
@@ -69,6 +86,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261128-2"></script>
   <script src="database.js?v=20261128-4"></script>
-  <script src="app.js?v=20261128-5"></script>
+  <script src="app.js?v=20261128-6"></script>
 </body>
 </html>

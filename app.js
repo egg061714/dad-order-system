@@ -1,4 +1,4 @@
-const { createClient, escapeHtml, taipeiDate } = window.orderSystem;
+const { createClient, escapeHtml } = window.orderSystem;
 
 const PACKAGE_PRICES = [6000, 7000];
 const productList = document.getElementById("productList");
@@ -19,8 +19,6 @@ let packagePresets = [];
 let selectedPackagePrice = null;
 let packageCustomized = false;
 let isSubmitting = false;
-
-orderDateInput.value = taipeiDate();
 
 function formatPrice(price) {
   return Number(price).toLocaleString("zh-TW");
@@ -202,6 +200,7 @@ submitBtn.addEventListener("click", async () => {
     .filter(item => item.qty > 0);
   const customerName = document.getElementById("customerName").value.trim();
   const orderDate = orderDateInput.value;
+  const orderDateText = orderDateInput.selectedOptions[0].textContent;
   const mealPeriod = mealPeriodInput.value;
   const mealText = mealPeriodInput.selectedOptions[0].textContent;
   const orderTotal = selectedTotal();
@@ -234,13 +233,13 @@ submitBtn.addEventListener("click", async () => {
   }
 
   const packageText = packagePrice ? `，${formatPrice(packagePrice)} 元套餐` : "";
-  successMessage.textContent = `訂單已送出：${orderDate} ${mealText}，${customerName}${packageText}，共 ${orderTotal} 份。`;
+  successMessage.textContent = `訂單已送出：${orderDateText} ${mealText}，${customerName}${packageText}，共 ${orderTotal} 份。`;
   successMessage.classList.remove("hidden");
 
   document.getElementById("customerName").value = "";
   document.getElementById("customerPhone").value = "";
   document.getElementById("customerAddress").value = "";
-  orderDateInput.value = taipeiDate();
+  orderDateInput.value = "";
   mealPeriodInput.value = "";
   clearPackageSelection({ keepSuccess: true });
   window.scrollTo({ top: 0, behavior: "smooth" });
