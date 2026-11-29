@@ -1,5 +1,5 @@
 const { createClient, escapeHtml, formatDate } = window.orderSystem;
-const { orderDate, mealLabel, summarizeOrders, dailyDishMatrix } = window.orderReport;
+const { orderDate, displayOrderDate, mealLabel, summarizeOrders, dailyDishMatrix } = window.orderReport;
 const { downloadWorkbook } = window.orderExport;
 
 const authPanel = document.getElementById("authPanel");
@@ -389,13 +389,13 @@ function renderStatsAndOrders() {
     const row = document.createElement("tr");
     const dateOption = document.createElement("option");
     dateOption.value = day.date;
-    dateOption.textContent = day.date;
+    dateOption.textContent = displayOrderDate(day.date);
     orderDateFilter.appendChild(dateOption);
     const counts = [
       day.orders, day.items, day.meals.lunch.orders, day.meals.dinner.orders, day.meals.unspecified.orders,
       day.package6000, day.package7000, day.noPackage
     ].map(count => `<td>${count.toLocaleString("zh-TW")}</td>`);
-    row.innerHTML = `<th scope="row">${escapeHtml(day.date)}</th>${counts.join("")}`;
+    row.innerHTML = `<th scope="row">${escapeHtml(displayOrderDate(day.date))}</th>${counts.join("")}`;
     dailyOrderStats.appendChild(row);
   });
   orderDateFilter.value = days.some(day => day.date === selectedDate) ? selectedDate : "";
@@ -410,7 +410,7 @@ function renderOrderHistory() {
   dailyDishHead.innerHTML = `<tr>${headers.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join("")}</tr>`;
   dailyDishList.innerHTML = matrix.rows.length ? matrix.rows.map(row => {
     const counts = row.values.map(count => `<td>${count.toLocaleString("zh-TW")}</td>`).join("");
-    return `<tr${row.isTotal ? ' class="dish-report-total"' : ""}><td>${escapeHtml(row.date)}</td><td>${row.period}</td><th scope="row">${row.category}</th>${counts}</tr>`;
+    return `<tr${row.isTotal ? ' class="dish-report-total"' : ""}><td>${escapeHtml(displayOrderDate(row.date))}</td><td>${row.period}</td><th scope="row">${row.category}</th>${counts}</tr>`;
   }).join("") : '<tr><td colspan="3">目前沒有菜色份數。</td></tr>';
 
   history.innerHTML = visibleOrders.length ? "" : '<div class="empty">目前沒有訂單紀錄。</div>';
@@ -432,7 +432,7 @@ function renderOrderHistory() {
         <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
       </div>
       <div class="order-meta">
-        訂購日期：<strong>${escapeHtml(orderDate(order))} ${mealLabel(order)}</strong><br>
+        訂購日期：<strong>${escapeHtml(displayOrderDate(orderDate(order)))} ${mealLabel(order)}</strong><br>
         電話：${escapeHtml(order.customer_phone)}<br>
         地址：${escapeHtml(order.customer_address || "未填寫")}<br>
         建立：${formatDate(order.created_at)}

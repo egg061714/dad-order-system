@@ -1,9 +1,25 @@
 (function () {
   const { taipeiDate } = window.orderSystem;
   const mealLabels = { lunch: "中午", dinner: "晚上", unspecified: "未指定餐期" };
+  const springFestivalDays = {
+    "2027-02-05": "除夕",
+    "2027-02-06": "初一",
+    "2027-02-07": "初二",
+    "2027-02-08": "初三",
+    "2027-02-09": "初四",
+    "2027-02-10": "初五",
+    "2027-02-11": "初六",
+    "2027-02-12": "初七",
+    "2027-02-13": "初八"
+  };
 
   function orderDate(order) {
     return order.order_date || taipeiDate(order.created_at);
+  }
+
+  function displayOrderDate(date) {
+    const festival = springFestivalDays[date];
+    return festival ? `${date}(${festival})` : date;
   }
 
   function mealKey(order) {
@@ -86,5 +102,5 @@
     return { columns, rows };
   }
 
-  window.orderReport = { orderDate, mealLabel, summarizeOrders, dailyDishMatrix };
+  window.orderReport = { orderDate, displayOrderDate, mealLabel, summarizeOrders, dailyDishMatrix };
 })();
