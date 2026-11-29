@@ -169,6 +169,8 @@ input:focus, textarea:focus, .form-grid select:focus { outline: 2px solid rgba(3
 .report-heading h2 { margin: 0; }
 .report-heading { margin-bottom: 16px; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.report-actions .report-link { color: var(--accent); text-decoration: none; }
+.report-section { scroll-margin-top: 100px; }
 .report-subheading { margin: 18px 0 10px; font-size: 16px; }
 .report-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .report-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
@@ -187,9 +189,17 @@ input:focus, textarea:focus, .form-grid select:focus { outline: 2px solid rgba(3
 .dish-totals { margin-bottom: 14px; }
 .dish-totals summary { width: fit-content; cursor: pointer; font-weight: 600; }
 .dish-totals .summary-list { margin-top: 8px; }
-.order-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.order-history-summary { margin: 0 0 14px; }
+.order-day { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.order-day-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; background: #f1f5f9; }
+.order-day-heading h3, .order-day-heading p { margin: 0; }
+.order-day-heading h3 { font-size: 16px; }
+.order-day-heading p { color: var(--muted); font-size: 13px; }
+.order-card { padding: 12px 14px; }
+.order-card + .order-card { border-top: 1px solid var(--border); }
 .order-card-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
-.order-card h3 { margin:0; font-size:18px; }
+.order-card h4 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.order-card h4 span { margin-left: 4px; font-size: 15px; color: var(--accent); white-space: nowrap; }
 .order-package { margin-top: 6px; background: #f1f5f9; color: #475569; }
 .order-package.active { background: #dbeafe; color: #1e40af; }
 .confirmation-dialog {
@@ -202,8 +212,10 @@ input:focus, textarea:focus, .form-grid select:focus { outline: 2px solid rgba(3
 .confirmation-dialog::backdrop { background: rgba(15,23,42,.48); }
 .confirmation-dialog h2 { margin: 0; font-size: 20px; }
 .confirmation-actions { display: flex; justify-content: flex-end; gap: 10px; }
-.order-meta { color: var(--muted); font-size: 14px; margin: 5px 0 10px; line-height: 1.6; }
-.order-items { margin: 0; padding-left: 20px; }
+.order-meta { color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.order-items { display: flex; flex-wrap: wrap; gap: 6px 10px; list-style: none; margin: 8px 0; padding: 0; }
+.order-items li { background: #f8fafc; padding: 3px 7px; border-radius: 6px; overflow-wrap: anywhere; }
+.order-items strong { white-space: nowrap; }
 .empty { color: var(--muted); padding: 10px 0; }
 .auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .auth-card { display: grid; gap: 14px; margin-bottom: 0; }

@@ -9,6 +9,7 @@ const pageMessage = document.getElementById("pageMessage");
 const productList = document.getElementById("adminProductList");
 const summaryList = document.getElementById("summaryList");
 const history = document.getElementById("orderHistory");
+const orderHistorySummary = document.getElementById("orderHistorySummary");
 const applicationList = document.getElementById("applicationList");
 const packageEditorList = document.getElementById("packageEditorList");
 const packageSaveMessage = document.getElementById("packageSaveMessage");
@@ -22,6 +23,7 @@ const dailyOrderStats = document.getElementById("dailyOrderStats");
 const orderDateFilter = document.getElementById("orderDateFilter");
 const dailyDishHead = document.getElementById("dailyDishHead");
 const dailyDishList = document.getElementById("dailyDishList");
+const dailyDishScope = document.getElementById("dailyDishScope");
 const refreshOrdersButton = document.getElementById("refreshOrders");
 
 let db;
@@ -320,7 +322,7 @@ async function loadOrders() {
   if (isLoadingOrders) return;
   isLoadingOrders = true;
   updateOrderActions();
-  history.innerHTML = '<div class="empty">載入中…</div>';
+  orderHistorySummary.textContent = "載入中…";
   try {
     const pageSize = 500;
     const records = [];
@@ -335,7 +337,6 @@ async function loadOrders() {
       if (error) throw error;
       if (!data?.length) break;
       records.push(...data);
-      if (data.length < pageSize) break;
       lastId = data[data.length - 1].id;
     }
     orders = records.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
@@ -345,7 +346,7 @@ async function loadOrders() {
     else {
       dailyOrderStats.innerHTML = '<tr><td colspan="9">訂單載入失敗，請重新整理。</td></tr>';
       dailyDishList.innerHTML = '<tr><td colspan="3">菜色統計載入失敗，請重新整理。</td></tr>';
-      history.innerHTML = '<div class="empty">訂單載入失敗，請重新整理。</div>';
+      orderHistorySummary.textContent = "訂單載入失敗，請重新整理。";
     }
     throw error;
   } finally {
@@ -404,8 +405,12 @@ function renderStatsAndOrders() {
 
 function renderOrderHistory() {
   const day = orderReport.days.find(entry => entry.date === orderDateFilter.value);
-  const visibleOrders = day ? orders.filter(order => orderDate(order) === day.date) : orders;
-  const matrix = dailyDishMatrix(day ? [day] : orderReport.days);
+  const days = day ? [day] : orderReport.days;
+  const totals = day || orderReport.total;
+  const scope = day ? displayOrderDate(day.date) : "全部日期";
+  orderHistorySummary.textContent = `${scope} · ${totals.orders.toLocaleString("zh-TW")} 筆訂單 · 共 ${totals.items.toLocaleString("zh-TW")} 份`;
+  dailyDishScope.textContent = scope;
+  const matrix = dailyDishMatrix(days);
   const headers = ["訂購日期", "餐期", "套餐", ...matrix.columns];
   dailyDishHead.innerHTML = `<tr>${headers.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join("")}</tr>`;
   dailyDishList.innerHTML = matrix.rows.length ? matrix.rows.map(row => {
@@ -413,33 +418,18 @@ function renderOrderHistory() {
     return `<tr${row.isTotal ? ' class="dish-report-total"' : ""}><td>${escapeHtml(displayOrderDate(row.date))}</td><td>${row.period}</td><th scope="row">${row.category}</th>${counts}</tr>`;
   }).join("") : '<tr><td colspan="3">目前沒有菜色份數。</td></tr>';
 
-  history.innerHTML = visibleOrders.length ? "" : '<div class="empty">目前沒有訂單紀錄。</div>';
-  visibleOrders.forEach(order => {
-    const card = document.createElement("div");
-    card.className = "order-card";
-    const itemText = (order.order_items || [])
-      .map(item => `<li>${escapeHtml(item.product_name)} × ${item.quantity}</li>`)
-      .join("");
-    const packageLabel = order.package_price
-      ? `套餐：${formatPrice(order.package_price)} 元${order.package_customized ? "（已微調）" : ""}`
-      : "未指定套餐";
-    card.innerHTML = `
-      <div class="order-card-head">
-        <div>
-          <h3>${escapeHtml(order.customer_name)}｜共 ${order.total} 份</h3>
-          <span class="status-chip order-package${order.package_price ? " active" : ""}">${packageLabel}</span>
-        </div>
-        <button class="danger-outline" data-order-id="${order.id}" type="button">刪除</button>
+  const ordersByDate = new Map(days.map(({ date }) => [date, []]));
+  for (const order of orders) {
+    ordersByDate.get(orderDate(order))?.push(order);
+  }
+  history.innerHTML = days.length ? days.map(entry => `
+    <section class="order-day">
+      <div class="order-day-heading">
+        <h3>${escapeHtml(displayOrderDate(entry.date))}</h3>
+        <p>${entry.orders.toLocaleString("zh-TW")} 筆 · ${entry.items.toLocaleString("zh-TW")} 份</p>
       </div>
-      <div class="order-meta">
-        訂購日期：<strong>${escapeHtml(displayOrderDate(orderDate(order)))} ${mealLabel(order)}</strong><br>
-        電話：${escapeHtml(order.customer_phone)}<br>
-        地址：${escapeHtml(order.customer_address || "未填寫")}<br>
-        建立：${formatDate(order.created_at)}
-      </div>
-      <ul class="order-items">${itemText}</ul>`;
-    history.appendChild(card);
-  });
+      <div class="order-day-list">${ordersByDate.get(entry.date).map(renderOrderCard).join("")}</div>
+    </section>`).join("") : '<div class="empty">目前沒有訂單紀錄。</div>';
 
   history.querySelectorAll("button[data-order-id]").forEach(button => {
     button.addEventListener("click", async () => {
@@ -449,6 +439,31 @@ function renderOrderHistory() {
       await loadOrders().catch(error => showPageError(error.message));
     });
   });
+}
+
+function renderOrderCard(order) {
+  const itemText = (order.order_items || [])
+    .map(item => `<li><span>${escapeHtml(item.product_name)}</span> <strong>× ${Number(item.quantity).toLocaleString("zh-TW")}</strong></li>`)
+    .join("");
+  const packageLabel = order.package_price
+    ? `${formatPrice(order.package_price)} 元套餐${order.package_customized ? "（已微調）" : ""}`
+    : "未指定套餐";
+  return `
+    <article class="order-card">
+      <div class="order-card-head">
+        <div>
+          <h4>${escapeHtml(order.customer_name)} <span>共 ${Number(order.total).toLocaleString("zh-TW")} 份</span></h4>
+          <span class="status-chip order-package${order.package_price ? " active" : ""}">${mealLabel(order)} · ${packageLabel}</span>
+        </div>
+        <button class="danger-outline" data-order-id="${escapeHtml(order.id)}" type="button">刪除</button>
+      </div>
+      <ul class="order-items">${itemText}</ul>
+      <div class="order-meta">
+        電話：${escapeHtml(order.customer_phone)}<br>
+        地址：${escapeHtml(order.customer_address || "未填寫")}<br>
+        建立：${formatDate(order.created_at)}
+      </div>
+    </article>`;
 }
 
 orderDateFilter.addEventListener("change", renderOrderHistory);
